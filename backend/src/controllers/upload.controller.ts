@@ -8,15 +8,14 @@ export const uploadImage = (req: AuthRequest, res: Response): void => {
             return;
         }
 
-        // The file is already saved by multer
-        // We return the public URL path
-        // Note: In production, you would point this to your static domain
-        const API_URL = process.env.PUBLIC_API_URL || (process.env.NODE_ENV === "production" ? "" : "http://localhost:3001");
+        const PUBLIC_API_URL = process.env.PUBLIC_API_URL;
+        const hostBase = `${req.protocol}://${req.get('host')}`;
         const filePath = `/uploads/${req.file.filename}`;
-        
+        const url = PUBLIC_API_URL ? `${PUBLIC_API_URL}${filePath}` : `${hostBase}${filePath}`;
+
         res.status(200).json({ 
             message: "Identity node synchronized.",
-            url: API_URL ? `${API_URL}${filePath}` : filePath 
+            url
         });
     } catch (error) {
         res.status(500).json({ error: "Internal processing error during sync." });

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import Link from "next/link";
 import { useRouter } from "next/router";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -463,7 +464,7 @@ export default function Explore() {
 
 
                                             {/* Avatar */}
-                                            <div className="w-20 h-20 md:w-24 md:h-24 rounded-[1.5rem] md:rounded-[2rem] bg-gradient-to-br from-primary/10 to-secondary/10 border border-border flex items-center justify-center shadow-inner mb-4 md:mb-6 overflow-hidden transform group-hover:rotate-3 transition-transform">
+                                            <Link href={`/profile?id=${m.id}`} className="w-20 h-20 md:w-24 md:h-24 rounded-[1.5rem] md:rounded-[2rem] bg-gradient-to-br from-primary/10 to-secondary/10 border border-border flex items-center justify-center shadow-inner mb-4 md:mb-6 overflow-hidden transform group-hover:rotate-3 transition-transform">
                                                 {m.avatarUrl ? (
                                                     <img src={m.avatarUrl} alt={m.name} className="w-full h-full object-cover" />
                                                 ) : (
@@ -471,7 +472,7 @@ export default function Explore() {
                                                         {m.name?.charAt(0) ?? "?"}
                                                     </span>
                                                 )}
-                                            </div>
+                                            </Link>
 
                                             {/* Social links */}
                                             <div className="flex gap-4 mb-6 opacity-40 group-hover:opacity-100 transition-opacity">
@@ -482,9 +483,11 @@ export default function Explore() {
                                             </div>
 
                                             {/* Name & bio */}
-                                            <h3 className="text-2xl font-heading font-bold mb-2 text-foreground tracking-tight truncate group-hover:text-primary transition-colors">
-                                                {m.name}
-                                            </h3>
+                                            <Link href={`/profile?id=${m.id}`} className="block group/name">
+                                                <h3 className="text-2xl font-heading font-bold mb-2 text-foreground tracking-tight truncate group-hover:text-primary transition-colors">
+                                                    {m.name}
+                                                </h3>
+                                            </Link>
                                             <p className="text-[13px] text-muted-foreground mb-8 line-clamp-2 min-h-[40px] leading-relaxed">
                                                 {m.bio || "Bio pending update."}
                                             </p>

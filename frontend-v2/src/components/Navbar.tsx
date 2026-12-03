@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { LogOut, User, Users, Compass, Zap, MessageSquare, Bell, HelpCircle } from "lucide-react"; // Added Bell icon
+import { LogOut, User, Users, Compass, Zap, MessageSquare, Bell, HelpCircle, Eye } from "lucide-react"; // Added Bell & Eye icon
 import { motion, AnimatePresence } from "framer-motion";
 import { API_URL } from "../lib/api";
 import { haptic } from "../lib/haptics";
@@ -275,14 +275,21 @@ export default function Navbar({ isDark, setIsDark, toggleChatList }: { isDark: 
                                             animate={{ opacity: 1, y: 0, scale: 1 }}
                                             exit={{ opacity: 0, y: 10, scale: 0.95 }}
                                             transition={{ duration: 0.2, ease: "easeOut" }}
-                                            className="absolute top-14 right-0 w-48 glass-elite rounded-2xl shadow-xl border border-border/50 overflow-hidden py-2 z-50 flex flex-col"
+                                            className="absolute top-14 right-0 w-56 glass-elite rounded-2xl shadow-xl border border-border/50 overflow-hidden py-2 z-50 flex flex-col"
                                         >
-                                                                                        <Link 
-                                                href="/dashboard" 
+                                            <Link 
+                                                href="/profile" 
                                                 onClick={() => setIsDropdownOpen(false)}
                                                 className="px-4 py-2.5 text-sm font-medium text-foreground hover:bg-surface/80 hover:text-primary transition-colors flex items-center gap-3 w-full text-left"
                                             >
-                                                <User className="w-4 h-4 text-primary" /> Profile
+                                                <User className="w-4 h-4 text-primary" /> Profile & Analytics
+                                            </Link>
+                                            <Link 
+                                                href="/profile?preview=visitor" 
+                                                onClick={() => setIsDropdownOpen(false)}
+                                                className="px-4 py-2.5 text-sm font-medium text-foreground hover:bg-surface/80 hover:text-cyan-500 transition-colors flex items-center gap-3 w-full text-left"
+                                            >
+                                                <Eye className="w-4 h-4 text-cyan-500" /> Visitor Preview
                                             </Link>
                                             <Link 
                                                 href="/settings" 

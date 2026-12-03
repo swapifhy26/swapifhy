@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import Link from "next/link";
 import { motion } from "framer-motion";
 import { Search, Sparkles, Zap, ArrowRight, MessageSquare, User, Github, Linkedin, Instagram, Globe } from "lucide-react";
 import { SwapifhyLogo } from "../components/SwapifhyLogo";
@@ -174,16 +175,18 @@ export default function MatchMatrix() {
                                         className="p-10 rounded-[3rem] bg-gradient-to-br from-emerald-500/10 via-background/40 to-pink-500/10 backdrop-blur-xl border border-emerald-500/20 dark:border-pink-500/20 hover:border-emerald-400/40 transition-all duration-300 group flex flex-col shadow-xl"
                                     >
                                         <div className="flex items-start justify-between mb-8">
-                                            <div className="w-20 h-20 rounded-[1.5rem] bg-surface border border-border overflow-hidden p-0.5">
+                                            <Link href={`/profile?id=${m.id}`} className="w-20 h-20 rounded-[1.5rem] bg-surface border border-border overflow-hidden p-0.5 hover:scale-105 transition-transform">
                                                 {m.avatarUrl ? <img src={m.avatarUrl} alt="" className="w-full h-full object-cover rounded-[1.3rem]" /> : <div className="w-full h-full flex items-center justify-center font-black text-xl italic text-primary/40 bg-primary/5">{m.name?.charAt(0) || "U"}</div>}
-                                            </div>
+                                            </Link>
                                             <div className="flex gap-3 pt-2">
                                                 {m.github && <a href={m.github} target="_blank" className="p-2.5 rounded-xl bg-white/5 border border-white/10 text-muted-foreground hover:text-white hover:border-primary/50 transition-all"><Github className="w-4 h-4" /></a>}
                                                 {m.linkedin && <a href={m.linkedin} target="_blank" className="p-2.5 rounded-xl bg-white/5 border border-white/10 text-muted-foreground hover:text-white hover:border-primary/50 transition-all"><Linkedin className="w-4 h-4" /></a>}
                                                 {m.instagram && <a href={m.instagram} target="_blank" className="p-2.5 rounded-xl bg-white/5 border border-white/10 text-muted-foreground hover:text-white hover:border-primary/50 transition-all"><Instagram className="w-4 h-4" /></a>}
                                             </div>
                                         </div>
-                                        <h3 className="text-2xl font-heading font-bold text-foreground tracking-tight mb-2 truncate">{m.name}</h3>
+                                        <Link href={`/profile?id=${m.id}`} className="block hover:text-primary transition-colors">
+                                            <h3 className="text-2xl font-heading font-bold text-foreground tracking-tight mb-2 truncate hover:text-primary transition-colors">{m.name}</h3>
+                                        </Link>
                                         <p className="text-[13px] font-sans text-muted-foreground mb-8 line-clamp-2 h-8 leading-relaxed opacity-90">{m.bio || "No manual signature detected."}</p>
                                         <div className="flex flex-wrap gap-2 mb-10 min-h-[30px]">
                                             {m.teaching?.slice(0, 2).map((s: any, j: any) => (
@@ -230,17 +233,17 @@ export default function MatchMatrix() {
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                                 {users.map((user: any, idx: number) => (
                                                     <div key={idx} className="p-4 rounded-2xl bg-surface/30 border border-border/50 hover:bg-surface hover:border-primary/30 transition-all flex items-center justify-between group">
-                                                        <div className="flex items-center gap-4">
+                                                        <Link href={`/profile?id=${user.id}`} className="flex items-center gap-4 group/rec">
                                                             <div className="w-12 h-12 rounded-xl bg-background border border-border flex items-center justify-center font-bold text-lg text-primary overflow-hidden">
                                                                 {user.avatarUrl ? <img src={user.avatarUrl} alt="" className="w-full h-full object-cover"/> : (user.name?.charAt(0) || "U")}
                                                             </div>
                                                             <div>
-                                                                <h5 className="text-sm font-bold truncate">{user.name}</h5>
+                                                                <h5 className="text-sm font-bold truncate group-hover/rec:text-primary transition-colors">{user.name}</h5>
                                                                 <p className="text-[10px] text-muted-foreground mt-1 line-clamp-1 opacity-70">
                                                                     {user.teaching?.slice(0, 3).join(", ") || "No specific skills listed"}
                                                                 </p>
                                                             </div>
-                                                        </div>
+                                                        </Link>
                                                         <button onClick={(e) => { e.stopPropagation(); handleSync(user.id); }} className="w-8 h-8 rounded-full bg-emerald-500/10 text-emerald-500 flex items-center justify-center group-hover:bg-emerald-500 group-hover:text-background transition-all">
                                                             <Zap className="w-3.5 h-3.5" />
                                                         </button>

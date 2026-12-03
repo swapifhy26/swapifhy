@@ -156,7 +156,21 @@ export const ChatPanel = ({ swapId, onClose }: ChatPanelProps) => {
     const [showMenu, setShowMenu] = useState(false);
     const [muted, setMuted] = useState(false);
     const [copiedId, setCopiedId] = useState<string | null>(null);
-    const [isDark, setIsDark] = useState(true);
+    const [isDark, setIsDark] = useState<boolean>(() => {
+        if (typeof window === 'undefined') return false;
+        return localStorage.getItem('swapifhy_theme') === 'dark';
+    });
+
+    useEffect(() => {
+        const handleThemeEvent = (e: Event) => {
+            const detail = (e as CustomEvent<{ isDark: boolean }>).detail;
+            if (typeof detail?.isDark === 'boolean') {
+                setIsDark(detail.isDark);
+            }
+        };
+        window.addEventListener('swapifhy-theme-change', handleThemeEvent);
+        return () => window.removeEventListener('swapifhy-theme-change', handleThemeEvent);
+    }, []);
     const [swapStatus, setSwapStatus] = useState<string>("PENDING");
     const [isProposer, setIsProposer] = useState<boolean>(false);
     const scrollRef = useRef<HTMLDivElement>(null);
@@ -460,7 +474,12 @@ export const ChatPanel = ({ swapId, onClose }: ChatPanelProps) => {
                         <div className="flex items-center gap-1.5">
                             {/* ── Light / Dark toggle ── */}
                             <button
-                                onClick={() => setIsDark(d => !d)}
+                                onClick={() => {
+                                    const nextDark = !isDark;
+                                    localStorage.setItem('swapifhy_theme', nextDark ? 'dark' : 'light');
+                                    setIsDark(nextDark);
+                                    window.dispatchEvent(new CustomEvent('swapifhy-theme-change', { detail: { isDark: nextDark } }));
+                                }}
                                 className={`p-2.5 rounded-xl transition-all ${t.icon}`}
                                 title={isDark ? "Switch to light mode" : "Switch to dark mode"}
                             >

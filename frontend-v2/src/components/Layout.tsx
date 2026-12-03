@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/router';
 import Navbar from './Navbar';
 import Head from 'next/head';
@@ -14,7 +14,8 @@ const STANDALONE_PREFIXES = ['/admin'];
 
 export const Layout = ({ children }: { children: React.ReactNode }) => {
     const [mounted, setMounted] = useState(false);
-    const [isDark, setIsDark] = useState(true);
+    const [isDark, setIsDark] = useState(false); // Light-first default
+    const themeHydratedRef = useRef(false);
     
     // Global Chat State
     const [isChatListOpen, setIsChatListOpen] = useState(false);
@@ -30,11 +31,41 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
 
     useEffect(() => {
         setMounted(true);
+        const savedTheme = localStorage.getItem('swapifhy_theme');
+        themeHydratedRef.current = true;
+        setIsDark(savedTheme === 'dark');
+
         const user = JSON.parse(localStorage.getItem("swapifhy_user") || "{}");
         if (user.id) setCurrentUserId(user.id);
+
+        const handleThemeEvent = (e: Event) => {
+            const detail = (e as CustomEvent<{ isDark: boolean }>).detail;
+            if (typeof detail?.isDark === 'boolean') {
+                setIsDark(detail.isDark);
+            }
+        };
+        const handleStorage = (e: StorageEvent) => {
+            if (e.key === 'swapifhy_theme') {
+                setIsDark(e.newValue === 'dark');
+            }
+        };
+        window.addEventListener('swapifhy-theme-change', handleThemeEvent);
+        window.addEventListener('storage', handleStorage);
+        return () => {
+            window.removeEventListener('swapifhy-theme-change', handleThemeEvent);
+            window.removeEventListener('storage', handleStorage);
+        };
     }, []);
 
+    const handleSetIsDark = (nextDark: boolean) => {
+        localStorage.setItem('swapifhy_theme', nextDark ? 'dark' : 'light');
+        setIsDark(nextDark);
+        window.dispatchEvent(new CustomEvent('swapifhy-theme-change', { detail: { isDark: nextDark } }));
+    };
+
     useEffect(() => {
+        if (!themeHydratedRef.current) return;
+
         if (isDark) {
             document.documentElement.classList.add('dark');
             document.documentElement.classList.remove('light');
@@ -44,7 +75,7 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
         }
 
         // Dynamically update theme-color so the Android & iOS status bar blends with dark & light theme
-        const themeColor = isDark ? '#090d16' : '#ffffff';
+        const themeColor = isDark ? '#090d16' : '#f8fafc';
         const metaTags = document.querySelectorAll('meta[name="theme-color"]');
         metaTags.forEach(tag => tag.setAttribute('content', themeColor));
     }, [isDark]);
@@ -66,7 +97,7 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
             <InstallPwaBanner />
 
             {/* Global navbar — hidden on standalone pages like /auth */}
-            {!isStandalone && <Navbar isDark={isDark} setIsDark={setIsDark} toggleChatList={() => setIsChatListOpen(!isChatListOpen)} />}
+            {!isStandalone && <Navbar isDark={isDark} setIsDark={handleSetIsDark} toggleChatList={() => setIsChatListOpen(!isChatListOpen)} />}
 
             <main className="relative z-10 w-full min-w-0 pb-32 md:pb-0">
                 {!mounted && <Loader />}

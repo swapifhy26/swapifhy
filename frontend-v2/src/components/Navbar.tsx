@@ -184,7 +184,9 @@ export default function Navbar({ isDark, setIsDark, toggleChatList }: { isDark: 
                 <div className="flex items-center gap-3 md:gap-5 shrink-0"> {/* Start of right side controls */}
                     {/* Theme Toggle Button */}
                     <button 
-                        onClick={() => setIsDark(!isDark)} 
+                        onClick={() => { haptic.light(); setIsDark(!isDark); }}
+                        aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+                        title={isDark ? "Switch to light mode" : "Switch to dark mode"}
                         className="w-[48px] h-[24px] rounded-full bg-foreground/5 border border-border relative cursor-pointer transition-all duration-500 flex items-center px-1 group shadow-inner hover:border-foreground/20"
                     >
                         <div className={`w-[16px] h-[16px] rounded-full bg-foreground transition-all duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] shadow-md ${isDark ? 'translate-x-[22px]' : 'translate-x-0'}`} />

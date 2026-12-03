@@ -60,7 +60,7 @@ export const InstallPwaModal: React.FC<InstallPwaModalProps> = ({
                         <div className="flex items-center gap-3.5">
                             <div className="w-12 h-12 rounded-2xl overflow-hidden shadow-lg shadow-black/40 shrink-0 border border-white/10">
                                 <img 
-                                    src="/icon-192.png" 
+                                    src="/icon-192.png?v=3" 
                                     alt="Swapifhy Logo" 
                                     className="w-full h-full object-cover"
                                 />

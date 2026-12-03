@@ -99,7 +99,7 @@ export const InstallPwaBanner: React.FC = () => {
                         <div className="flex items-center gap-2.5 min-w-0">
                             <div className="w-9 h-9 rounded-xl overflow-hidden shadow-md shrink-0 border border-white/10">
                                 <img 
-                                    src="/icon-192.png" 
+                                    src="/icon-192.png?v=3" 
                                     alt="Swapifhy Logo" 
                                     className="w-full h-full object-cover"
                                 />

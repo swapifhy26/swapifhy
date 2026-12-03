@@ -1,9 +1,11 @@
-const CACHE_NAME = 'swapifhy-v2';
+const CACHE_NAME = 'swapifhy-v3';
 const STATIC_ASSETS = [
   '/',
-  '/manifest.json',
-  '/icon-192.png',
-  '/icon-512.png'
+  '/manifest.json?v=3',
+  '/icon-192.png?v=3',
+  '/icon-512.png?v=3',
+  '/apple-touch-icon.png?v=3',
+  '/favicon.png?v=3'
 ];
 
 self.addEventListener('install', (event) => {
@@ -66,8 +68,8 @@ self.addEventListener('push', function(event) {
     
     const options = {
       body: data.body,
-      icon: data.icon || '/icon-192.png',
-      badge: '/favicon.png',
+      icon: data.icon || '/icon-192.png?v=3',
+      badge: '/favicon.png?v=3',
       vibrate: [80, 40, 80],
       data: { url: data.url || '/explore' }
     };

@@ -10,7 +10,7 @@ import {
     Globe, Lock, ShieldCheck, Sparkles, Github, Linkedin,
     Instagram, ExternalLink, Image as ImageIcon, X,
     UserPlus, UserCheck, Zap, BookOpen, Palette, Upload,
-    ArrowLeft, Compass
+    ArrowLeft, Compass, WifiOff, RefreshCw
 } from "lucide-react";
 import { API_URL } from "../lib/api";
 import { haptic } from "../lib/haptics";
@@ -184,6 +184,37 @@ const SWAP_STATUS_STYLES: Record<string, string> = {
     CANCELLED: "bg-slate-100 text-slate-600 border-slate-200 dark:bg-white/10 dark:text-slate-400 dark:border-white/10"
 };
 
+async function fetchWithRetry(url: string, options: RequestInit = {}, attempts = 3): Promise<Response> {
+    let lastError: unknown;
+    for (let i = 0; i < attempts; i++) {
+        try {
+            const res = await fetch(url, options);
+            if ((res.status === 502 || res.status === 503 || res.status === 504) && i < attempts - 1) {
+                await new Promise(resolve => setTimeout(resolve, 900 * (i + 1)));
+                continue;
+            }
+            return res;
+        } catch (err) {
+            lastError = err;
+            if (i < attempts - 1) {
+                await new Promise(resolve => setTimeout(resolve, 900 * (i + 1)));
+            }
+        }
+    }
+    throw lastError instanceof Error ? lastError : new Error("Network request failed");
+}
+
+function formatFetchErrorMessage(err: unknown, fallback: string): { message: string; isNetwork: boolean } {
+    const raw = err instanceof Error ? err.message : String(err || "");
+    if (/failed to fetch|networkerror|load failed|network request failed|fetch/i.test(raw)) {
+        return {
+            message: "Unable to reach the Swapifhy server right now — it may be waking up or reconnecting after an update. Tap Try Again below.",
+            isNetwork: true
+        };
+    }
+    return { message: raw || fallback, isNetwork: false };
+}
+
 export default function ProfilePage() {
     const router = useRouter();
     const avatarInputRef = useRef<HTMLInputElement>(null);
@@ -194,6 +225,8 @@ export default function ProfilePage() {
     const [viewerId, setViewerId] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
+    const [isNetworkError, setIsNetworkError] = useState(false);
+    const [reloadTick, setReloadTick] = useState(0);
 
     const [profile, setProfile] = useState<ProfileData | null>(null);
     const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
@@ -263,18 +296,15 @@ export default function ProfilePage() {
     const loadOwnerData = useCallback(async (token: string, openPreview = false) => {
         setLoading(true);
         setErrorMsg(null);
+        setIsNetworkError(false);
         try {
             const headers = { Authorization: `Bearer ${token}` };
-            const [profRes, analyticsRes] = await Promise.all([
-                fetch(`${API_URL}/api/user/profile`, { headers }),
-                fetch(`${API_URL}/api/user/analytics`, { headers })
-            ]);
-            if (profRes.status === 401 || analyticsRes.status === 401) {
+            const profRes = await fetchWithRetry(`${API_URL}/api/user/profile`, { headers }, 3);
+            if (profRes.status === 401) {
                 router.push("/auth");
                 return;
             }
             const profJson = await profRes.json();
-            const analyticsJson = await analyticsRes.json();
 
             if (!profRes.ok || !profJson.user) {
                 throw new Error(profJson.error || "Unable to load profile");
@@ -285,18 +315,6 @@ export default function ProfilePage() {
             syncFormFromProfile(u);
             setIsOwnerView(true);
             setIsVisitorPreview(openPreview);
-
-            if (analyticsJson.analytics) {
-                setAnalytics(analyticsJson.analytics);
-            }
-            if (analyticsJson.activity) {
-                setActivity({
-                    myPosts: analyticsJson.activity.myPosts || [],
-                    likedPosts: analyticsJson.activity.likedPosts || [],
-                    myComments: analyticsJson.activity.myComments || [],
-                    swapHistory: analyticsJson.activity.swapHistory || []
-                });
-            }
 
             try {
                 const stored = JSON.parse(localStorage.getItem("swapifhy_user") || "{}");
@@ -311,8 +329,31 @@ export default function ProfilePage() {
             } catch {
                 // Ignore storage errors
             }
+
+            // Decouple analytics so profile still loads even if analytics endpoint hiccups
+            try {
+                const analyticsRes = await fetchWithRetry(`${API_URL}/api/user/analytics`, { headers }, 2);
+                if (analyticsRes.ok) {
+                    const analyticsJson = await analyticsRes.json();
+                    if (analyticsJson.analytics) {
+                        setAnalytics(analyticsJson.analytics);
+                    }
+                    if (analyticsJson.activity) {
+                        setActivity({
+                            myPosts: analyticsJson.activity.myPosts || [],
+                            likedPosts: analyticsJson.activity.likedPosts || [],
+                            myComments: analyticsJson.activity.myComments || [],
+                            swapHistory: analyticsJson.activity.swapHistory || []
+                        });
+                    }
+                }
+            } catch {
+                // Non-fatal: analytics cards degrade gracefully without breaking the profile
+            }
         } catch (err: any) {
-            setErrorMsg(err.message || "Could not load your profile right now.");
+            const formatted = formatFetchErrorMessage(err, "Could not load your profile right now.");
+            setErrorMsg(formatted.message);
+            setIsNetworkError(formatted.isNetwork);
         } finally {
             setLoading(false);
         }
@@ -321,10 +362,11 @@ export default function ProfilePage() {
     const loadVisitorData = useCallback(async (token: string, targetId: string) => {
         setLoading(true);
         setErrorMsg(null);
+        setIsNetworkError(false);
         try {
-            const res = await fetch(`${API_URL}/api/user/public/${encodeURIComponent(targetId)}`, {
+            const res = await fetchWithRetry(`${API_URL}/api/user/public/${encodeURIComponent(targetId)}`, {
                 headers: { Authorization: `Bearer ${token}` }
-            });
+            }, 3);
             if (res.status === 401) {
                 router.push("/auth");
                 return;
@@ -345,7 +387,9 @@ export default function ProfilePage() {
             setIsOwnerView(Boolean(json.profile.isOwner));
             setIsVisitorPreview(Boolean(json.profile.isOwner && router.query.preview === "visitor"));
         } catch (err: any) {
-            setErrorMsg(err.message || "Unable to open this member profile.");
+            const formatted = formatFetchErrorMessage(err, "Unable to open this member profile.");
+            setErrorMsg(formatted.message);
+            setIsNetworkError(formatted.isNetwork);
         } finally {
             setLoading(false);
         }
@@ -378,7 +422,7 @@ export default function ProfilePage() {
         } else {
             loadOwnerData(token, wantsPreview);
         }
-    }, [router.isReady, router.query.id, router.query.preview, router.query.edit, loadOwnerData, loadVisitorData, router]);
+    }, [router.isReady, router.query.id, router.query.preview, router.query.edit, reloadTick, loadOwnerData, loadVisitorData, router]);
 
     useEffect(() => {
         if (!loading && typeof window !== "undefined" && window.location.hash) {
@@ -660,17 +704,37 @@ export default function ProfilePage() {
         return (
             <div className="min-h-screen w-full flex flex-col items-center justify-center px-4 text-center">
                 <div className="max-w-md w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-3xl p-8 shadow-sm space-y-4">
-                    <div className="w-14 h-14 mx-auto rounded-2xl bg-rose-50 dark:bg-rose-500/10 flex items-center justify-center text-rose-500">
-                        <Lock className="w-7 h-7" />
+                    <div className={`w-14 h-14 mx-auto rounded-2xl flex items-center justify-center ${
+                        isNetworkError
+                            ? "bg-amber-50 dark:bg-amber-500/15 text-amber-500"
+                            : "bg-rose-50 dark:bg-rose-500/10 text-rose-500"
+                    }`}>
+                        {isNetworkError ? <WifiOff className="w-7 h-7" /> : <Lock className="w-7 h-7" />}
                     </div>
-                    <h1 className="text-xl font-bold text-slate-900 dark:text-white">Profile Unavailable</h1>
-                    <p className="text-sm text-slate-600 dark:text-slate-400">{errorMsg || "This member profile could not be loaded."}</p>
-                    <Link
-                        href="/feed"
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-sm font-semibold hover:opacity-90 transition-opacity"
-                    >
-                        <ArrowLeft className="w-4 h-4" /> Back to Feed
-                    </Link>
+                    <h1 className="text-xl font-bold text-slate-900 dark:text-white">
+                        {isNetworkError ? "Connection Interrupted" : "Profile Unavailable"}
+                    </h1>
+                    <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                        {errorMsg || "This member profile could not be loaded."}
+                    </p>
+                    <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                haptic.light();
+                                setReloadTick(t => t + 1);
+                            }}
+                            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white text-sm font-bold shadow-sm hover:opacity-95 transition-opacity cursor-pointer"
+                        >
+                            <RefreshCw className="w-4 h-4" /> Try Again
+                        </button>
+                        <Link
+                            href="/feed"
+                            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-100 dark:bg-white/10 text-slate-800 dark:text-white text-sm font-semibold hover:opacity-90 transition-opacity"
+                        >
+                            <ArrowLeft className="w-4 h-4" /> Back to Feed
+                        </Link>
+                    </div>
                 </div>
             </div>
         );

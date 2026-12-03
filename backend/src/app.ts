@@ -38,12 +38,29 @@ app.set('trust proxy', 1);
 if (process.env.NODE_ENV === 'production' && !process.env.FRONTEND_URL) {
     throw new Error('FATAL: FRONTEND_URL is not defined. Set it to a comma-separated list of allowed origins.');
 }
-const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:3000')
+const rawOrigins = (process.env.FRONTEND_URL || 'http://localhost:3000')
     .split(',')
-    .map(origin => origin.trim());
+    .map(origin => origin.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
 
-// Security Middleware
-app.use(helmet());
+const expandedOrigins = new Set<string>(rawOrigins);
+for (const origin of rawOrigins) {
+    if (origin.startsWith('https://www.')) {
+        expandedOrigins.add(origin.replace('https://www.', 'https://'));
+    } else if (origin.startsWith('https://')) {
+        expandedOrigins.add(origin.replace('https://', 'https://www.'));
+    }
+}
+const allowedOrigins = Array.from(expandedOrigins);
+
+// Always mount CORS before rate limiters and security middleware so error/429 responses still carry CORS headers
+app.use(cors({ origin: allowedOrigins, credentials: true }));
+
+// Security Middleware (allow cross-origin images/uploads from frontend domain)
+app.use(helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' }
+}));
+
 const limiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 1000,
@@ -59,8 +76,7 @@ const authLimiter = rateLimit({
 });
 app.use('/api/auth', authLimiter);
 
-// Global Middlewares
-app.use(cors({ origin: allowedOrigins }));
+// Global Body & Security Parsers
 app.use(express.json());
 app.use(compression());
 app.use(xssSanitizer);

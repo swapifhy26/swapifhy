@@ -209,12 +209,14 @@ html.dark .ambient-bg {
     --sar: env(safe-area-inset-right, 0px);
 }
 
-.pt-safe {
-    padding-top: env(safe-area-inset-top, 0px);
-}
+@layer utilities {
+    .pt-safe {
+        padding-top: env(safe-area-inset-top, 0px);
+    }
 
-.pb-safe {
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+    .pb-safe {
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
 }
 
 /* Liquid Glass Premium Tokens - Tuned for maximum FPS */

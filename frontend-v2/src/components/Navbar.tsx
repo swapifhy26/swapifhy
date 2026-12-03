@@ -143,14 +143,14 @@ export default function Navbar({ isDark, setIsDark, toggleChatList }: { isDark: 
 
     return (
         <>
-        <nav className={`fixed top-0 w-full z-[100] transition-all duration-300 pt-safe ${scrolled ? "bg-surface/90 backdrop-blur-md border-b border-border/80 py-3 md:py-4 shadow-md" : "bg-transparent py-4 md:py-7"}`}>
-            <div className="max-w-7xl mx-auto px-6 flex items-center justify-between">
-                <Link href="/" className="flex items-center gap-3 transition-transform hover:scale-[1.02] group">
-                    <img src="/images/swapifhy-mark.png" alt="Swapifhy Logo" className="h-7 md:h-8 w-auto drop-shadow-sm dark:brightness-110 transition-transform duration-500 group-hover:rotate-6" />
-                    <span className="hidden lg:block text-lg md:text-xl font-heading font-semibold tracking-[-0.02em] text-foreground">Swapifhy</span>
+        <nav className={`fixed top-0 w-full z-[100] pt-[env(safe-area-inset-top,0px)] transition-all duration-300 ${scrolled ? "bg-surface/90 backdrop-blur-md border-b border-border/80 shadow-md" : "bg-transparent"}`}>
+            <div className={`max-w-7xl mx-auto px-6 flex items-center justify-between transition-all duration-300 ${scrolled ? "py-3.5 md:py-4" : "py-4 md:py-6"}`}>
+                <Link href="/" className="flex items-center gap-3 transition-transform hover:scale-[1.02] group shrink-0">
+                    <img src="/images/swapifhy-mark.png" alt="Swapifhy Logo" className="h-7 md:h-8 w-auto shrink-0 drop-shadow-sm dark:brightness-110 transition-transform duration-500 group-hover:rotate-6" />
+                    <span className="hidden lg:block text-lg md:text-xl font-heading font-semibold tracking-[-0.02em] text-foreground whitespace-nowrap">Swapifhy</span>
                 </Link>
 
-                <div className="hidden md:flex items-center gap-8 lg:gap-11 text-sm font-semibold text-foreground tracking-tight">
+                <div className="hidden md:flex items-center gap-5 lg:gap-8 xl:gap-10 text-sm font-semibold text-foreground tracking-tight whitespace-nowrap">
                     {userName ? (
                         <>
                             <Link href="/feed" className={`${router.pathname === "/feed" ? "text-primary" : "text-muted-foreground hover:text-foreground"} transition-all duration-300 relative after:absolute after:w-full after:scale-x-0 after:h-[2px] after:bottom-[-4px] after:left-0 after:bg-primary hover:after:scale-x-100 after:origin-bottom-right hover:after:origin-bottom-left after:transition-transform after:duration-300`}>Feed</Link>
@@ -181,7 +181,7 @@ export default function Navbar({ isDark, setIsDark, toggleChatList }: { isDark: 
                     
                 </div> {/* End of desktop links */}
 
-                <div className="flex items-center gap-4 md:gap-6"> {/* Start of right side controls */}
+                <div className="flex items-center gap-3 md:gap-5 shrink-0"> {/* Start of right side controls */}
                     {/* Theme Toggle Button */}
                     <button 
                         onClick={() => setIsDark(!isDark)} 
@@ -312,7 +312,7 @@ export default function Navbar({ isDark, setIsDark, toggleChatList }: { isDark: 
                         </div>
                         </>
                     ) : (
-                        <Link href="/auth" className="ml-2 px-6 py-2.5 rounded-full bg-primary text-white font-bold hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 text-sm tracking-tight shadow-md lg:shadow-xl">
+                        <Link href="/auth" className="ml-1 md:ml-2 px-5 py-2 rounded-full bg-primary text-white font-bold hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 text-sm tracking-tight shadow-md whitespace-nowrap">
                             Log In
                         </Link>
                     )}

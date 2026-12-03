@@ -50,7 +50,7 @@ export const InstallPwaModal: React.FC<InstallPwaModalProps> = ({
                     animate={{ y: 0, opacity: 1 }}
                     exit={{ y: "100%", opacity: 0 }}
                     transition={{ type: "spring", damping: 26, stiffness: 300 }}
-                    className="relative w-full max-w-lg glass-dock bg-surface/90 dark:bg-slate-900/90 rounded-t-[2.5rem] sm:rounded-[2.5rem] p-6 sm:p-8 shadow-2xl overflow-hidden border border-white/20 pb-safe"
+                    className="relative w-full max-w-lg glass-dock bg-surface/90 dark:bg-slate-900/90 rounded-t-[2.5rem] sm:rounded-[2.5rem] p-6 sm:p-8 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] sm:pb-8 shadow-2xl overflow-hidden border border-white/20"
                 >
                     {/* Pull bar on mobile */}
                     <div className="w-12 h-1.5 bg-muted-foreground/30 rounded-full mx-auto mb-6 sm:hidden" />

@@ -145,7 +145,7 @@ export const getMatches = async (req: AuthRequest, res: Response): Promise<void>
     }
 };
 
-// ✅ NEW — returns every user except the requester, no privacy filter, no take() limit
+// ✅ Returns active/all community members (excluding self & official system account) with live activity signals
 export const getAllUsers = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const userId = req.user?.id;
@@ -154,44 +154,105 @@ export const getAllUsers = async (req: AuthRequest, res: Response): Promise<void
             return;
         }
 
-        const users = await prisma.user.findMany({
-            where: {
-                id: { not: userId }
-                // ✅ No privacy filter — show everyone
-                // ✅ No take() limit — show all 422 users
-            },
-            include: {
-                skillsTeaching: { include: { skill: true } },
-                skillsLearning: { include: { skill: true } },
-                followers: { where: { followerId: userId } }
-            },
-            orderBy: { createdAt: 'desc' }
+        const [users, activeSwapsCount] = await Promise.all([
+            prisma.user.findMany({
+                where: {
+                    id: { not: userId },
+                    email: { not: "swapifhy.official@gmail.com" },
+                    isBanned: false
+                },
+                include: {
+                    skillsTeaching: { include: { skill: true } },
+                    skillsLearning: { include: { skill: true } },
+                    followers: { where: { followerId: userId } },
+                    _count: {
+                        select: {
+                            followers: true,
+                            posts: true,
+                            swapsProposed: true,
+                            swapsReceived: true
+                        }
+                    }
+                },
+                orderBy: [
+                    { lastActiveAt: 'desc' },
+                    { xp: 'desc' },
+                    { createdAt: 'desc' }
+                ]
+            }),
+            prisma.swap.count({
+                where: { status: { in: ["ACCEPTED", "COMPLETED"] } }
+            })
+        ]);
+
+        const nowMs = Date.now();
+        const fiveMinMs = 5 * 60 * 1000;
+        const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+
+        let onlineNow = 0;
+        let activeThisWeek = 0;
+        const uniqueSkills = new Set<string>();
+
+        const formatted = users.map((user: any) => {
+            const lastSeenMs = user.lastActiveAt ? new Date(user.lastActiveAt).getTime() : 0;
+            const createdMs = user.createdAt ? new Date(user.createdAt).getTime() : 0;
+            const latestTouchMs = Math.max(lastSeenMs, createdMs);
+
+            const isOnline = lastSeenMs > 0 && (nowMs - lastSeenMs) <= fiveMinMs;
+            const isActiveRecently = latestTouchMs > 0 && (nowMs - latestTouchMs) <= sevenDaysMs;
+
+            if (isOnline) onlineNow += 1;
+            if (isActiveRecently) activeThisWeek += 1;
+
+            const teaching = user.skillsTeaching.map((st: any) => st.skill.name);
+            const learning = user.skillsLearning.map((sl: any) => sl.skill.name);
+            teaching.forEach((s: string) => uniqueSkills.add(s.toLowerCase()));
+            learning.forEach((s: string) => uniqueSkills.add(s.toLowerCase()));
+
+            return {
+                id: user.id,
+                name: user.name,
+                headline: user.headline,
+                location: user.location,
+                bio: user.bio,
+                hobbies: user.hobbies,
+                avatarUrl: user.avatarUrl,
+                coverTheme: user.coverTheme,
+                coverImageUrl: user.coverImageUrl,
+                github: user.github,
+                linkedin: user.linkedin,
+                instagram: user.instagram,
+                otherLink: user.otherLink,
+                reputation: user.reputation,
+                xp: user.xp,
+                currentStreak: user.currentStreak,
+                lastActiveAt: user.lastActiveAt,
+                isOnline,
+                isActiveRecently,
+                followersCount: user._count?.followers || 0,
+                postsCount: user._count?.posts || 0,
+                swapsCount: (user._count?.swapsProposed || 0) + (user._count?.swapsReceived || 0),
+                createdAt: user.createdAt,
+                privacy: user.privacy,
+                isFollowing: user.followers.length > 0,
+                teaching,
+                learning,
+                teachingCategories: user.skillsTeaching.map((st: any) => st.skill.category),
+                learningCategories: user.skillsLearning.map((sl: any) => sl.skill.category),
+            };
         });
 
-        const formatted = users.map((user: any) => ({
-            id: user.id,
-            name: user.name,
-            bio: user.bio,
-            hobbies: user.hobbies,
-            avatarUrl: user.avatarUrl,
-            github: user.github,
-            linkedin: user.linkedin,
-            instagram: user.instagram,
-            otherLink: user.otherLink,
-            reputation: user.reputation,
-            createdAt: user.createdAt,
-            privacy: user.privacy,
-            isFollowing: user.followers.length > 0,
-            // ✅ Consistent field names the frontend expects
-            teaching: user.skillsTeaching.map((st: any) => st.skill.name),
-            learning: user.skillsLearning.map((sl: any) => sl.skill.name),
-            // ✅ Categories for domain filter
-            teachingCategories: user.skillsTeaching.map((st: any) => st.skill.category),
-            learningCategories: user.skillsLearning.map((sl: any) => sl.skill.category),
-        }));
-
         res.setHeader('Cache-Control', 'private, max-age=15, stale-while-revalidate=30');
-        res.status(200).json({ matches: formatted });
+        res.status(200).json({
+            matches: formatted,
+            networkStats: {
+                totalMembers: formatted.length + 1,
+                onlineNow,
+                activeThisWeek,
+                activeSwaps: activeSwapsCount,
+                uniqueSkillsCount: uniqueSkills.size
+            }
+        });
     } catch (error) {
         console.error("getAllUsers Error:", error);
         res.status(500).json({ error: "Failed to fetch all users" });

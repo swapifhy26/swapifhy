@@ -19,6 +19,7 @@ interface Conversation {
     lastActiveAt?: string | null;
     lastMessage: string;
     status: string;
+    isProposer?: boolean;
     updatedAt: string;
     unreadCount?: number;
 }
@@ -64,7 +65,7 @@ const formatRelativeTime = (iso?: string) => {
     return d.toLocaleDateString([], { month: "short", day: "numeric" });
 };
 
-type FilterMode = "ALL" | "ONLINE" | "UNREAD";
+type FilterMode = "ALL" | "ONLINE" | "UNREAD" | "REQUESTS";
 
 export const ChatListPanel = ({ onClose, onSelectChat }: ChatListPanelProps) => {
     const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -117,15 +118,15 @@ export const ChatListPanel = ({ onClose, onSelectChat }: ChatListPanelProps) => 
 
     useEffect(() => {
         fetchConversations();
-        const interval = setInterval(fetchConversations, 8000);
-        return () => clearInterval(interval);
-    }, [fetchConversations]);
-
-    useEffect(() => {
-        if ((showNewChat || (!loading && conversations.length === 0)) && peers.length === 0) {
-            fetchSuggestedPeers();
-        }
-    }, [showNewChat, loading, conversations.length, peers.length, fetchSuggestedPeers]);
+        fetchSuggestedPeers();
+        const interval = setInterval(fetchConversations, 5000);
+        const onFocus = () => fetchConversations();
+        window.addEventListener("focus", onFocus);
+        return () => {
+            clearInterval(interval);
+            window.removeEventListener("focus", onFocus);
+        };
+    }, [fetchConversations, fetchSuggestedPeers]);
 
     const handleStartDirectChat = async (peerId: string) => {
         haptic.medium();
@@ -150,6 +151,7 @@ export const ChatListPanel = ({ onClose, onSelectChat }: ChatListPanelProps) => 
 
     const onlineCount = conversations.filter(c => c.isOnline).length;
     const unreadTotal = conversations.filter(c => (c.unreadCount || 0) > 0).length;
+    const requestsCount = conversations.filter(c => c.status === "PENDING" && !c.isProposer).length;
 
     const filteredConversations = conversations.filter(c => {
         const q = searchQuery.toLowerCase().trim();
@@ -158,7 +160,13 @@ export const ChatListPanel = ({ onClose, onSelectChat }: ChatListPanelProps) => 
             c.partnerName.toLowerCase().includes(q) ||
             (c.lastMessage || "").toLowerCase().includes(q);
         const matchesFilter =
-            filter === "ALL" ? true : filter === "ONLINE" ? Boolean(c.isOnline) : (c.unreadCount || 0) > 0;
+            filter === "ALL"
+                ? true
+                : filter === "ONLINE"
+                    ? Boolean(c.isOnline)
+                    : filter === "UNREAD"
+                        ? (c.unreadCount || 0) > 0
+                        : c.status === "PENDING" && !c.isProposer;
         return matchesSearch && matchesFilter;
     });
 
@@ -175,7 +183,8 @@ export const ChatListPanel = ({ onClose, onSelectChat }: ChatListPanelProps) => 
     const filters: { mode: FilterMode; label: string; count: number; dot?: string }[] = [
         { mode: "ALL", label: "All", count: conversations.length },
         { mode: "ONLINE", label: "Online", count: onlineCount, dot: "bg-emerald-500" },
-        { mode: "UNREAD", label: "Unread", count: unreadTotal, dot: "bg-cyan-500" }
+        { mode: "UNREAD", label: "Unread", count: unreadTotal, dot: "bg-cyan-500" },
+        ...(requestsCount > 0 ? [{ mode: "REQUESTS" as FilterMode, label: "Requests", count: requestsCount, dot: "bg-amber-500" }] : [])
     ];
 
     return (
@@ -311,6 +320,48 @@ export const ChatListPanel = ({ onClose, onSelectChat }: ChatListPanelProps) => 
                             </div>
                         )}
                     </div>
+
+                    {/* Quick Active Peers Story Strip */}
+                    {!showNewChat && peers.length > 0 && (
+                        <div className="px-4 py-2.5 border-b border-slate-200/70 dark:border-white/5 bg-slate-50/40 dark:bg-white/[0.01]">
+                            <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">
+                                Active Swappers · Tap to Chat
+                            </p>
+                            <div className="flex items-center gap-3 overflow-x-auto no-scrollbar pb-0.5">
+                                {peers.slice(0, 12).map(peer => {
+                                    const av = resolveMediaUrl(peer.avatarUrl);
+                                    const busy = startingPeerId === peer.id;
+                                    return (
+                                        <button
+                                            key={`quick-${peer.id}`}
+                                            type="button"
+                                            disabled={busy}
+                                            onClick={() => handleStartDirectChat(peer.id)}
+                                            className="flex flex-col items-center gap-1 shrink-0 w-13 group cursor-pointer"
+                                        >
+                                            <div className="relative">
+                                                <div className="w-11 h-11 rounded-full p-[2px] bg-gradient-to-tr from-emerald-500 to-cyan-500 group-hover:scale-105 transition-transform">
+                                                    <div className="w-full h-full rounded-full overflow-hidden bg-white dark:bg-slate-900 flex items-center justify-center text-xs font-extrabold text-emerald-700 dark:text-emerald-300">
+                                                        {av ? (
+                                                            <img src={av} alt={peer.name} className="w-full h-full object-cover" />
+                                                        ) : (
+                                                            peer.name?.[0]?.toUpperCase() || "S"
+                                                        )}
+                                                    </div>
+                                                </div>
+                                                {peer.isOnline && (
+                                                    <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-950" />
+                                                )}
+                                            </div>
+                                            <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300 truncate w-full text-center">
+                                                {peer.name?.split(" ")[0]}
+                                            </span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    )}
 
                     {/* Body */}
                     <div className="flex-1 overflow-y-auto p-2.5 space-y-1 custom-scrollbar">
@@ -482,9 +533,16 @@ export const ChatListPanel = ({ onClose, onSelectChat }: ChatListPanelProps) => 
 
                                             <div className="flex-1 min-w-0">
                                                 <div className="flex items-center justify-between gap-2 mb-0.5">
-                                                    <h5 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors truncate">
-                                                        {conv.partnerName}
-                                                    </h5>
+                                                    <div className="flex items-center gap-1.5 min-w-0">
+                                                        <h5 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors truncate">
+                                                            {conv.partnerName}
+                                                        </h5>
+                                                        {conv.status === "PENDING" && !conv.isProposer && (
+                                                            <span className="px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[9px] font-extrabold uppercase shrink-0">
+                                                                Request
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                     <span
                                                         className={`text-[11px] font-semibold shrink-0 ${
                                                             conv.unreadCount ? "text-emerald-600 dark:text-emerald-400 font-bold" : "text-slate-400"

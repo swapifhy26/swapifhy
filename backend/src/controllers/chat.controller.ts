@@ -309,49 +309,108 @@ export const sendMessage = async (req: AuthRequest, res: Response): Promise<void
                 details: details ? JSON.stringify(details) : undefined
             }
         });
-        // Notify the partner about the new message
+        await prisma.swap.update({ where: { id: swapId }, data: { updatedAt: new Date() } });
+
+        let parsedDetails = message.details;
+        try {
+            if (typeof message.details === 'string') parsedDetails = JSON.parse(message.details);
+        } catch { /* ignore */ }
+
+        // Respond immediately so messaging feels instant; handle notifications & web-push asynchronously
+        res.status(201).json({ message: { ...message, details: parsedDetails } });
+
         if (type !== "SYSTEM") {
             const partnerId = swap.proposerId === senderId ? swap.receiverId : swap.proposerId;
-
-            await prisma.notification.create({
-                data: {
-                    userId: partnerId,
-                    title: "New Message",
-                    message: type === "IMAGE" ? "Sent you a photo" : `You received a new message.`,
-                    type: "NEW_MESSAGE",
-                    link: "/feed"
-                }
-            });
-
-            const partner = await prisma.user.findUnique({
-                where: { id: partnerId },
-                select: { pushSubscription: true, name: true }
-            });
-
-            if (partner && partner.pushSubscription) {
-                const sender = await prisma.user.findUnique({ where: { id: senderId }, select: { name: true }});
-                const res = await sendWebPush(partner.pushSubscription, {
-                    title: `New Message from ${sender?.name || 'Someone'}`,
-                    body: type === "TEXT" ? content : type === "IMAGE" ? "📷 Shared a photo" : "Shared contact info with you",
-                    url: "https://swapifhy.com/feed"
-                });
-
-                if (res === 'EXPIRED') {
-                    console.log("Subscription expired for", partner.name);
-                    await prisma.user.update({
-                        where: { id: partnerId },
-                        data: { pushSubscription: null as any }
+            void (async () => {
+                try {
+                    await prisma.notification.create({
+                        data: {
+                            userId: partnerId,
+                            title: "New Message",
+                            message: type === "IMAGE" ? "Sent you a photo" : `You received a new message.`,
+                            type: "NEW_MESSAGE",
+                            link: "/feed"
+                        }
                     });
-                }
-            } else {
-                console.log("Partner does not have push subscription:", partner?.name);
-            }
-        }
 
-        await prisma.swap.update({ where: { id: swapId }, data: { updatedAt: new Date() } });
-        res.status(201).json({ message });
+                    const partner = await prisma.user.findUnique({
+                        where: { id: partnerId },
+                        select: { pushSubscription: true, name: true }
+                    });
+
+                    if (partner?.pushSubscription) {
+                        const sender = await prisma.user.findUnique({ where: { id: senderId }, select: { name: true }});
+                        const pushRes = await sendWebPush(partner.pushSubscription, {
+                            title: `New Message from ${sender?.name || 'Someone'}`,
+                            body: type === "TEXT" ? content : type === "IMAGE" ? "📷 Shared a photo" : "Shared contact info with you",
+                            url: "https://swapifhy.com/feed"
+                        });
+
+                        if (pushRes === 'EXPIRED') {
+                            await prisma.user.update({
+                                where: { id: partnerId },
+                                data: { pushSubscription: null as any }
+                            });
+                        }
+                    }
+                } catch (bgErr) {
+                    console.error("Async chat notification error:", bgErr);
+                }
+            })();
+        }
     } catch (error) {
         res.status(500).json({ error: "Failed to send message" });
+    }
+};
+
+export const reactToMessage = async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const userId = req.user?.id;
+        const messageId = req.params.messageId as string;
+        const { emoji } = req.body;
+        if (!userId || !messageId || !emoji || typeof emoji !== "string") {
+            res.status(400).json({ error: "Invalid reaction payload" });
+            return;
+        }
+
+        const msg = await prisma.chatMessage.findUnique({
+            where: { id: messageId },
+            include: { swap: { select: { proposerId: true, receiverId: true } } }
+        });
+        if (!msg || (msg.swap.proposerId !== userId && msg.swap.receiverId !== userId)) {
+            res.status(403).json({ error: "Unauthorized" });
+            return;
+        }
+
+        let detailsObj: Record<string, any> = {};
+        try {
+            detailsObj = typeof msg.details === 'string' ? JSON.parse(msg.details) : (msg.details || {});
+        } catch {
+            detailsObj = {};
+        }
+
+        const reactions: Record<string, string[]> = detailsObj.reactions && typeof detailsObj.reactions === 'object'
+            ? { ...detailsObj.reactions }
+            : {};
+        const usersForEmoji = Array.isArray(reactions[emoji]) ? reactions[emoji] : [];
+
+        if (usersForEmoji.includes(userId)) {
+            const filtered = usersForEmoji.filter(id => id !== userId);
+            if (filtered.length > 0) reactions[emoji] = filtered;
+            else delete reactions[emoji];
+        } else {
+            reactions[emoji] = [...usersForEmoji, userId];
+        }
+
+        detailsObj.reactions = reactions;
+        await prisma.chatMessage.update({
+            where: { id: messageId },
+            data: { details: JSON.stringify(detailsObj) }
+        });
+
+        res.status(200).json({ success: true, reactions });
+    } catch (error) {
+        res.status(500).json({ error: "Failed to update reaction" });
     }
 };
 

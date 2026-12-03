@@ -120,7 +120,12 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
 
             {isChatOpen && activeSwapId && (
                 <ChatPanel 
-                    swapId={activeSwapId} 
+                    swapId={activeSwapId}
+                    currentUserId={currentUserId || undefined}
+                    onBackToHub={() => {
+                        setIsChatOpen(false);
+                        setIsChatListOpen(true);
+                    }}
                     onClose={() => setIsChatOpen(false)} 
                     />
             )}

@@ -8,7 +8,7 @@ import {
     MoreVertical, Maximize2, Minimize2, CheckCircle,
     Activity, Copy, Flag, Bell, BellOff, LogOut, Check,
     CheckCheck, Sun, Moon, Smile, Plus, Image as ImageIcon,
-    Reply, Sparkles, Repeat2
+    Reply, Sparkles, Repeat2, ArrowLeft, ArrowDown
 } from "lucide-react";
 import { SyncBridgeModal } from "./SyncBridgeModal";
 import { API_URL } from "../lib/api";
@@ -30,8 +30,11 @@ interface Message {
 interface ChatPanelProps {
     swapId: string;
     onClose: () => void;
+    onBackToHub?: () => void;
     currentUserId?: string;
 }
+
+const QUICK_REACTIONS = ["❤️", "👍", "😂", "🔥", "🙌"];
 
 const cleanJargon = (text: string) => {
     if (!text) return text;
@@ -60,7 +63,7 @@ const formatDatePill = (iso: string) => {
 
 const formatLastSeen = (isOnline: boolean, lastActiveAt?: string | null) => {
     if (isOnline) return "online";
-    if (!lastActiveAt) return "tap here for profile";
+    if (!lastActiveAt) return "tap to view profile";
     const diffMins = Math.floor((Date.now() - new Date(lastActiveAt).getTime()) / 60000);
     if (diffMins < 5) return "online";
     if (diffMins < 60) return `last seen ${diffMins}m ago`;
@@ -69,14 +72,16 @@ const formatLastSeen = (isOnline: boolean, lastActiveAt?: string | null) => {
     return `last seen ${new Date(lastActiveAt).toLocaleDateString([], { month: "short", day: "numeric" })}`;
 };
 
-export const ChatPanel = ({ swapId, onClose, currentUserId: propUserId }: ChatPanelProps) => {
+export const ChatPanel = ({ swapId, onClose, onBackToHub, currentUserId: propUserId }: ChatPanelProps) => {
     const [messages, setMessages] = useState<Message[]>([]);
     const [inputText, setInputText] = useState("");
     const [showEmojiPicker, setShowEmojiPicker] = useState(false);
     const [isBridgeModalOpen, setIsBridgeModalOpen] = useState(false);
     const [replyingTo, setReplyingTo] = useState<{ id: string; senderName: string; content: string } | null>(null);
+    const [activeMessageId, setActiveMessageId] = useState<string | null>(null);
     const [uploadingPhoto, setUploadingPhoto] = useState(false);
     const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+    const [showScrollBottom, setShowScrollBottom] = useState(false);
 
     const [currentUserId] = useState(() => {
         if (propUserId) return propUserId;
@@ -111,6 +116,8 @@ export const ChatPanel = ({ swapId, onClose, currentUserId: propUserId }: ChatPa
     const menuRef = useRef<HTMLDivElement>(null);
     const photoInputRef = useRef<HTMLInputElement>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
+    const initialScrollDoneRef = useRef(false);
+    const nearBottomRef = useRef(true);
 
     useEffect(() => {
         const handleThemeEvent = (e: Event) => {
@@ -133,6 +140,28 @@ export const ChatPanel = ({ swapId, onClose, currentUserId: propUserId }: ChatPa
         return () => document.removeEventListener("mousedown", handler);
     }, []);
 
+    const scrollToBottom = useCallback((instant = false) => {
+        requestAnimationFrame(() => {
+            const el = scrollRef.current;
+            if (!el) return;
+            el.scrollTo({
+                top: el.scrollHeight,
+                behavior: instant ? "auto" : "smooth"
+            });
+            nearBottomRef.current = true;
+            setShowScrollBottom(false);
+        });
+    }, []);
+
+    const handleScrollContainer = () => {
+        const el = scrollRef.current;
+        if (!el) return;
+        const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
+        const near = dist < 140;
+        nearBottomRef.current = near;
+        setShowScrollBottom(!near);
+    };
+
     const fetchData = useCallback(async () => {
         try {
             const token = localStorage.getItem("swapifhy_token");
@@ -145,7 +174,10 @@ export const ChatPanel = ({ swapId, onClose, currentUserId: propUserId }: ChatPa
                 const cleanMsgs = data.messages.filter(
                     (m: Message) => !m.senderId?.startsWith("SYSTEM_WARNING") && !/WARNING: Your message violated/i.test(m.content || "")
                 );
-                setMessages(cleanMsgs);
+                setMessages(prev => {
+                    const pendingMsgs = prev.filter(p => p.pending && !cleanMsgs.some((cm: Message) => cm.content === p.content));
+                    return [...cleanMsgs, ...pendingMsgs];
+                });
             }
             if (data.partner) {
                 setPartner(data.partner);
@@ -187,20 +219,35 @@ export const ChatPanel = ({ swapId, onClose, currentUserId: propUserId }: ChatPa
 
     useEffect(() => {
         if (!swapId) return;
+        initialScrollDoneRef.current = false;
         fetchData();
         fetchProfile();
         sendHeartbeat();
-        const msgInterval = setInterval(fetchData, 2800);
+        const msgInterval = setInterval(fetchData, 1600);
         const heartbeatInterval = setInterval(sendHeartbeat, 25000);
+        const onWake = () => {
+            if (!document.hidden) fetchData();
+        };
+        window.addEventListener("focus", onWake);
+        document.addEventListener("visibilitychange", onWake);
+
         return () => {
             clearInterval(msgInterval);
             clearInterval(heartbeatInterval);
+            window.removeEventListener("focus", onWake);
+            document.removeEventListener("visibilitychange", onWake);
         };
     }, [swapId, fetchData, fetchProfile, sendHeartbeat]);
 
     useEffect(() => {
-        scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
-    }, [messages.length]);
+        if (messages.length === 0) return;
+        if (!initialScrollDoneRef.current) {
+            initialScrollDoneRef.current = true;
+            scrollToBottom(true);
+        } else if (nearBottomRef.current) {
+            scrollToBottom(false);
+        }
+    }, [messages.length, scrollToBottom]);
 
     const sendMessage = async (type = "TEXT", details: any = null, overrideText: string | null = null) => {
         const textToSend = overrideText !== null ? overrideText : inputText;
@@ -209,8 +256,7 @@ export const ChatPanel = ({ swapId, onClose, currentUserId: propUserId }: ChatPa
         const replyPayload = replyingTo ? { replyTo: replyingTo } : null;
         const mergedDetails = details || replyPayload ? { ...(details || {}), ...(replyPayload || {}) } : null;
 
-        // Instant Optimistic Message Bubble (WhatsApp speed!)
-        const tempId = `temp-${Date.now()}`;
+        const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
         const optimisticMsg: Message = {
             id: tempId,
             senderId: currentUserId,
@@ -223,14 +269,20 @@ export const ChatPanel = ({ swapId, onClose, currentUserId: propUserId }: ChatPa
             pending: true
         };
 
+        nearBottomRef.current = true;
         setMessages(prev => [...prev, optimisticMsg]);
         if (overrideText === null && type === "TEXT") {
             setInputText("");
-            if (textareaRef.current) textareaRef.current.style.height = "auto";
+            if (textareaRef.current) {
+                textareaRef.current.style.height = "auto";
+                textareaRef.current.focus();
+            }
         }
         setReplyingTo(null);
         setShowEmojiPicker(false);
+        setActiveMessageId(null);
         haptic.light();
+        scrollToBottom(false);
 
         try {
             const token = localStorage.getItem("swapifhy_token");
@@ -245,13 +297,51 @@ export const ChatPanel = ({ swapId, onClose, currentUserId: propUserId }: ChatPa
                 })
             });
             if (res.ok) {
-                await fetchData();
+                const json = await res.json();
+                if (json.message) {
+                    setMessages(prev => prev.map(m => (m.id === tempId ? json.message : m)));
+                } else {
+                    fetchData();
+                }
             } else {
                 setMessages(prev => prev.filter(m => m.id !== tempId));
             }
         } catch (err) {
             console.error(err);
             setMessages(prev => prev.filter(m => m.id !== tempId));
+        }
+    };
+
+    const handleReact = async (messageId: string, emoji: string) => {
+        haptic.light();
+        setActiveMessageId(null);
+        // Optimistic immediate reaction UI
+        setMessages(prev =>
+            prev.map(m => {
+                if (m.id !== messageId) return m;
+                const d = typeof m.details === "string" ? (() => { try { return JSON.parse(m.details); } catch { return {}; } })() : { ...(m.details || {}) };
+                const rx: Record<string, string[]> = { ...(d.reactions || {}) };
+                const list = Array.isArray(rx[emoji]) ? rx[emoji] : [];
+                if (list.includes(currentUserId)) {
+                    const next = list.filter(id => id !== currentUserId);
+                    if (next.length > 0) rx[emoji] = next;
+                    else delete rx[emoji];
+                } else {
+                    rx[emoji] = [...list, currentUserId];
+                }
+                return { ...m, details: { ...d, reactions: rx } };
+            })
+        );
+
+        try {
+            const token = localStorage.getItem("swapifhy_token");
+            await fetch(`${API_URL}/api/chat/react/${messageId}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+                body: JSON.stringify({ emoji })
+            });
+        } catch {
+            fetchData();
         }
     };
 
@@ -301,21 +391,23 @@ export const ChatPanel = ({ swapId, onClose, currentUserId: propUserId }: ChatPa
 
     const revokeMessage = async (messageId: string) => {
         haptic.medium();
+        setActiveMessageId(null);
+        setMessages(prev => prev.map(m => (m.id === messageId ? { ...m, isRevoked: true, content: "Message deleted." } : m)));
         try {
             const token = localStorage.getItem("swapifhy_token");
             await fetch(`${API_URL}/api/chat/revoke/${messageId}`, {
                 method: "PUT",
                 headers: { Authorization: `Bearer ${token}` }
             });
+        } catch {
             fetchData();
-        } catch (err) {
-            console.error(err);
         }
     };
 
     const copyMessage = (text: string, id: string) => {
         navigator.clipboard.writeText(text);
         setCopiedId(id);
+        setActiveMessageId(null);
         haptic.light();
         setTimeout(() => setCopiedId(null), 1800);
     };
@@ -384,7 +476,7 @@ export const ChatPanel = ({ swapId, onClose, currentUserId: propUserId }: ChatPa
             // Malformed JSON
         }
 
-        const keys = Object.keys(details).filter(k => k !== "replyTo" && details[k]);
+        const keys = Object.keys(details).filter(k => k !== "replyTo" && k !== "reactions" && details[k]);
         if (keys.length === 0) return null;
 
         return (
@@ -474,7 +566,6 @@ export const ChatPanel = ({ swapId, onClose, currentUserId: propUserId }: ChatPa
     return (
         <AnimatePresence>
             <div className="fixed inset-0 z-[210] flex justify-end">
-                {/* Click-outside backdrop */}
                 <motion.div
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
@@ -487,46 +578,62 @@ export const ChatPanel = ({ swapId, onClose, currentUserId: propUserId }: ChatPa
                     initial={{ x: "100%", opacity: 0.7 }}
                     animate={{ x: 0, opacity: 1 }}
                     exit={{ x: "100%", opacity: 0.7 }}
-                    transition={{ type: "spring", damping: 28, stiffness: 250 }}
-                    className={`relative z-10 h-[100dvh] bg-white dark:bg-slate-950 border-l border-slate-200 dark:border-white/10 flex flex-col shadow-2xl overflow-hidden transition-all duration-300 ${
+                    transition={{ type: "spring", damping: 30, stiffness: 320 }}
+                    className={`relative z-10 h-[100dvh] bg-white dark:bg-slate-950 border-l border-slate-200 dark:border-white/10 flex flex-col shadow-2xl overflow-hidden transition-[width] duration-200 ${
                         isExpanded ? "w-full lg:w-[680px]" : "w-full sm:w-[440px]"
                     }`}
                 >
                     {/* WHATSAPP-STYLE TOP HEADER */}
-                    <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-white/10 flex items-center justify-between bg-slate-50/90 dark:bg-slate-900/90 backdrop-blur-md">
-                        <Link
-                            href={partner?.id ? `/profile?id=${partner.id}` : "#"}
-                            className="flex items-center gap-3 min-w-0 group"
-                        >
-                            <div className="relative shrink-0">
-                                {partnerImg ? (
-                                    <img
-                                        src={partnerImg}
-                                        alt={partner?.name || "Partner"}
-                                        className="w-10 h-10 sm:w-11 sm:h-11 rounded-full border border-slate-200 dark:border-white/10 object-cover"
-                                    />
-                                ) : (
-                                    <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-white font-extrabold flex items-center justify-center">
-                                        {partner?.name?.[0]?.toUpperCase() || "S"}
-                                    </div>
-                                )}
-                                <span
-                                    className={`absolute bottom-0 right-0 w-3 h-3 rounded-full ring-2 ring-white dark:ring-slate-900 ${
-                                        isOnline ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-600"
-                                    }`}
-                                />
-                            </div>
-                            <div className="min-w-0">
-                                <h4 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white group-hover:text-emerald-600 transition-colors truncate leading-tight">
-                                    {partner?.name || "Loading chat..."}
-                                </h4>
-                                <p className={`text-[11px] font-semibold truncate ${isOnline ? "text-emerald-600 dark:text-emerald-400" : "text-slate-500 dark:text-slate-400"}`}>
-                                    {formatLastSeen(isOnline, partner?.lastActiveAt)}
-                                </p>
-                            </div>
-                        </Link>
+                    <div className="px-3 sm:px-5 py-3 border-b border-slate-200 dark:border-white/10 flex items-center justify-between bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-md">
+                        <div className="flex items-center gap-2 min-w-0">
+                            {onBackToHub && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        haptic.light();
+                                        onBackToHub();
+                                    }}
+                                    className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+                                    title="Back to Swap Hub"
+                                >
+                                    <ArrowLeft className="w-4 h-4" />
+                                </button>
+                            )}
 
-                        <div className="flex items-center gap-1">
+                            <Link
+                                href={partner?.id ? `/profile?id=${partner.id}` : "#"}
+                                className="flex items-center gap-3 min-w-0 group"
+                            >
+                                <div className="relative shrink-0">
+                                    {partnerImg ? (
+                                        <img
+                                            src={partnerImg}
+                                            alt={partner?.name || "Partner"}
+                                            className="w-10 h-10 rounded-full border border-slate-200 dark:border-white/10 object-cover"
+                                        />
+                                    ) : (
+                                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-white font-extrabold flex items-center justify-center">
+                                            {partner?.name?.[0]?.toUpperCase() || "S"}
+                                        </div>
+                                    )}
+                                    <span
+                                        className={`absolute bottom-0 right-0 w-3 h-3 rounded-full ring-2 ring-white dark:ring-slate-900 ${
+                                            isOnline ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-600"
+                                        }`}
+                                    />
+                                </div>
+                                <div className="min-w-0">
+                                    <h4 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white group-hover:text-emerald-600 transition-colors truncate leading-tight">
+                                        {partner?.name || "Loading chat..."}
+                                    </h4>
+                                    <p className={`text-[11px] font-semibold truncate ${isOnline ? "text-emerald-600 dark:text-emerald-400" : "text-slate-500 dark:text-slate-400"}`}>
+                                        {formatLastSeen(isOnline, partner?.lastActiveAt)}
+                                    </p>
+                                </div>
+                            </Link>
+                        </div>
+
+                        <div className="flex items-center gap-0.5 shrink-0">
                             <button
                                 type="button"
                                 onClick={() => {
@@ -536,7 +643,7 @@ export const ChatPanel = ({ swapId, onClose, currentUserId: propUserId }: ChatPa
                                     window.dispatchEvent(new CustomEvent("swapifhy-theme-change", { detail: { isDark: nextDark } }));
                                 }}
                                 className="p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-white/10 transition-colors cursor-pointer"
-                                title={isDark ? "Switch to light theme" : "Switch to dark theme"}
+                                title={isDark ? "Light mode" : "Dark mode"}
                             >
                                 {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
                             </button>
@@ -592,12 +699,12 @@ export const ChatPanel = ({ swapId, onClose, currentUserId: propUserId }: ChatPa
                         </div>
                     </div>
 
-                    {/* NON-BLOCKING SWAP INVITE BAR (IF RECEIVER HAS PENDING SWAP) */}
+                    {/* NON-BLOCKING SWAP INVITE BAR */}
                     {swapStatus === "PENDING" && !isProposer && partner && (
-                        <div className="px-4 py-2.5 bg-emerald-50 dark:bg-emerald-500/15 border-b border-emerald-200 dark:border-emerald-500/25 flex items-center justify-between gap-2">
+                        <div className="px-4 py-2 bg-emerald-50 dark:bg-emerald-500/15 border-b border-emerald-200 dark:border-emerald-500/25 flex items-center justify-between gap-2">
                             <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-200 truncate">
                                 <Repeat2 className="w-3.5 h-3.5 inline mr-1" />
-                                {partner.name} sent you a skill swap request
+                                {partner.name} sent you a swap request
                             </p>
                             <button
                                 type="button"
@@ -605,178 +712,242 @@ export const ChatPanel = ({ swapId, onClose, currentUserId: propUserId }: ChatPa
                                 onClick={handleAcceptSwap}
                                 className="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition-colors shrink-0 cursor-pointer"
                             >
-                                {acceptBusy ? "Accepting..." : "Accept Swap (+50 XP)"}
+                                {acceptBusy ? "Accepting..." : "Accept (+50 XP)"}
                             </button>
                         </div>
                     )}
 
-                    {/* CHAT CANVAS (WHATSAPP INSPIRED WALLPAPER) */}
-                    <div
-                        ref={scrollRef}
-                        className="flex-1 overflow-y-auto px-3.5 sm:px-5 py-4 space-y-2.5 custom-scrollbar bg-[#efeae2]/65 dark:bg-[#0b141a]"
-                    >
-                        {nonSystemMessages.length === 0 ? (
-                            <div className="h-full flex flex-col items-center justify-center text-center p-6 space-y-3">
-                                <div className="w-14 h-14 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 flex items-center justify-center shadow-sm">
-                                    <Sparkles className="w-6 h-6 text-emerald-500" />
+                    {/* CHAT CANVAS */}
+                    <div className="flex-1 relative overflow-hidden bg-[#efeae2]/65 dark:bg-[#0b141a]">
+                        <div
+                            ref={scrollRef}
+                            onScroll={handleScrollContainer}
+                            onClick={() => setActiveMessageId(null)}
+                            className="h-full overflow-y-auto px-3.5 sm:px-5 py-4 space-y-2.5 custom-scrollbar"
+                        >
+                            {nonSystemMessages.length === 0 ? (
+                                <div className="h-full flex flex-col items-center justify-center text-center p-6 space-y-3">
+                                    <div className="w-14 h-14 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 flex items-center justify-center shadow-sm">
+                                        <Sparkles className="w-6 h-6 text-emerald-500" />
+                                    </div>
+                                    <div className="space-y-1 max-w-xs">
+                                        <h5 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                                            Say hi to {partner?.name || "your peer"} 👋
+                                        </h5>
+                                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                                            Chat freely, share photos, react with emojis, or swap contact info anytime.
+                                        </p>
+                                    </div>
                                 </div>
-                                <div className="space-y-1 max-w-xs">
-                                    <h5 className="text-sm font-extrabold text-slate-900 dark:text-white">
-                                        Say hi to {partner?.name || "your peer"} 👋
-                                    </h5>
-                                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                                        Chat freely, share photos, or exchange contact links — messages sync live.
-                                    </p>
-                                </div>
-                            </div>
-                        ) : (
-                            messages.map((msg, idx) => {
-                                const isMine = msg.senderId === currentUserId;
-                                const isSystem = msg.senderId === "SYSTEM";
-                                const prevMsg = idx > 0 ? messages[idx - 1] : null;
-                                const showDatePill =
-                                    !prevMsg ||
-                                    new Date(prevMsg.createdAt).toDateString() !== new Date(msg.createdAt).toDateString();
+                            ) : (
+                                messages.map((msg, idx) => {
+                                    const isMine = msg.senderId === currentUserId;
+                                    const isSystem = msg.senderId === "SYSTEM";
+                                    const prevMsg = idx > 0 ? messages[idx - 1] : null;
+                                    const showDatePill =
+                                        !prevMsg ||
+                                        new Date(prevMsg.createdAt).toDateString() !== new Date(msg.createdAt).toDateString();
 
-                                const parsedDetails =
-                                    typeof msg.details === "string"
-                                        ? (() => {
-                                              try {
-                                                  return JSON.parse(msg.details);
-                                              } catch {
-                                                  return {};
-                                              }
-                                          })()
-                                        : msg.details || {};
-                                const quotedReply = parsedDetails?.replyTo;
-                                const photoUrl = msg.type === "IMAGE" ? resolveMediaUrl(parsedDetails?.url) : undefined;
+                                    const parsedDetails =
+                                        typeof msg.details === "string"
+                                            ? (() => {
+                                                  try {
+                                                      return JSON.parse(msg.details);
+                                                  } catch {
+                                                      return {};
+                                                  }
+                                              })()
+                                            : msg.details || {};
+                                    const quotedReply = parsedDetails?.replyTo;
+                                    const photoUrl = msg.type === "IMAGE" ? resolveMediaUrl(parsedDetails?.url) : undefined;
+                                    const reactionsMap: Record<string, string[]> = parsedDetails?.reactions || {};
+                                    const reactionEntries = Object.entries(reactionsMap).filter(([, ids]) => Array.isArray(ids) && ids.length > 0);
+                                    const isActionBarOpen = activeMessageId === msg.id;
 
-                                return (
-                                    <React.Fragment key={msg.id}>
-                                        {showDatePill && (
-                                            <div className="flex justify-center py-2">
-                                                <span className="px-3 py-1 rounded-full bg-white/90 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 text-[11px] font-bold shadow-xs border border-slate-200/70 dark:border-white/10">
-                                                    {formatDatePill(msg.createdAt)}
-                                                </span>
-                                            </div>
-                                        )}
-
-                                        <div className={`flex flex-col ${isMine ? "items-end" : isSystem ? "items-center" : "items-start"}`}>
-                                            {isSystem ? (
-                                                <span className="my-1 px-3.5 py-1.5 rounded-xl bg-white/85 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 text-[11px] font-semibold border border-slate-200/60 dark:border-white/10 text-center max-w-[85%] shadow-xs">
-                                                    {cleanJargon(msg.content)}
-                                                </span>
-                                            ) : msg.isRevoked ? (
-                                                <div className="px-3.5 py-2 rounded-2xl bg-white/70 dark:bg-slate-800/50 text-slate-400 text-xs italic border border-slate-200/60 dark:border-white/5">
-                                                    This message was deleted
-                                                </div>
-                                            ) : (
-                                                <div className={`max-w-[85%] sm:max-w-[78%] group relative flex flex-col ${isMine ? "items-end" : "items-start"}`}>
-                                                    {msg.type === "CONTACT_SHARE" ? (
-                                                        renderContactCard(msg)
-                                                    ) : (
-                                                        <div
-                                                            className={`relative px-3.5 py-2 rounded-2xl shadow-xs text-[13.5px] sm:text-sm leading-relaxed ${
-                                                                isMine
-                                                                    ? "bg-[#d9fdd3] dark:bg-[#005c4b] text-slate-900 dark:text-white rounded-tr-xs border border-emerald-200/70 dark:border-emerald-700/40"
-                                                                    : "bg-white dark:bg-[#202c33] text-slate-900 dark:text-slate-100 rounded-tl-xs border border-slate-200/70 dark:border-white/10"
-                                                            }`}
-                                                        >
-                                                            {/* Quoted Reply Block */}
-                                                            {quotedReply && (
-                                                                <div className="mb-2 px-2.5 py-1.5 rounded-lg bg-black/5 dark:bg-black/25 border-l-4 border-emerald-500 text-xs">
-                                                                    <p className="font-bold text-emerald-700 dark:text-emerald-300 text-[11px]">
-                                                                        {quotedReply.senderName}
-                                                                    </p>
-                                                                    <p className="text-slate-600 dark:text-slate-300 line-clamp-1">
-                                                                        {quotedReply.content}
-                                                                    </p>
-                                                                </div>
-                                                            )}
-
-                                                            {/* Optional Uploaded Photo */}
-                                                            {photoUrl && (
-                                                                <div className="mb-1.5 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-900 max-w-[260px]">
-                                                                    <img
-                                                                        src={photoUrl}
-                                                                        alt="Chat attachment"
-                                                                        onClick={() => setLightboxUrl(photoUrl)}
-                                                                        className="w-full max-h-60 object-cover cursor-zoom-in"
-                                                                    />
-                                                                </div>
-                                                            )}
-
-                                                            {msg.content && msg.content !== "📷 Photo" && (
-                                                                <p className="whitespace-pre-wrap break-words pr-12">
-                                                                    {cleanJargon(msg.content)}
-                                                                </p>
-                                                            )}
-
-                                                            {/* Always-Visible Timestamp + WhatsApp Ticks */}
-                                                            <div className="flex items-center justify-end gap-1 mt-0.5 text-[10px] text-slate-500 dark:text-slate-300/75 select-none">
-                                                                <span>
-                                                                    {new Date(msg.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                                                                </span>
-                                                                {isMine && (
-                                                                    msg.pending ? (
-                                                                        <Check className="w-3 h-3 text-slate-400" />
-                                                                    ) : msg.isRead ? (
-                                                                        <CheckCheck className="w-3.5 h-3.5 text-sky-500 dark:text-sky-400" />
-                                                                    ) : (
-                                                                        <CheckCheck className="w-3.5 h-3.5 text-slate-400" />
-                                                                    )
-                                                                )}
-                                                            </div>
-
-                                                            {/* Quick Hover Actions (Reply, Copy, Delete) */}
-                                                            {!msg.pending && (
-                                                                <div
-                                                                    className={`absolute -top-3 ${
-                                                                        isMine ? "left-0 -translate-x-2" : "right-0 translate-x-2"
-                                                                    } opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-0.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-full px-1.5 py-0.5 shadow-md z-10`}
-                                                                >
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() =>
-                                                                            setReplyingTo({
-                                                                                id: msg.id,
-                                                                                senderName: isMine ? "You" : partner?.name || "Peer",
-                                                                                content: cleanJargon(msg.content) || "Photo"
-                                                                            })
-                                                                        }
-                                                                        className="p-1 text-slate-500 hover:text-emerald-600 cursor-pointer"
-                                                                        title="Reply"
-                                                                    >
-                                                                        <Reply className="w-3 h-3" />
-                                                                    </button>
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => copyMessage(msg.content, msg.id)}
-                                                                        className="p-1 text-slate-500 hover:text-cyan-600 cursor-pointer"
-                                                                        title="Copy"
-                                                                    >
-                                                                        {copiedId === msg.id ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
-                                                                    </button>
-                                                                    {isMine && (
-                                                                        <button
-                                                                            type="button"
-                                                                            onClick={() => revokeMessage(msg.id)}
-                                                                            className="p-1 text-slate-500 hover:text-rose-500 cursor-pointer"
-                                                                            title="Delete for everyone"
-                                                                        >
-                                                                            <Trash2 className="w-3 h-3" />
-                                                                        </button>
-                                                                    )}
-                                                                </div>
-                                                            )}
-                                                        </div>
-                                                    )}
+                                    return (
+                                        <React.Fragment key={msg.id}>
+                                            {showDatePill && (
+                                                <div className="flex justify-center py-2">
+                                                    <span className="px-3 py-1 rounded-full bg-white/90 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 text-[11px] font-bold shadow-xs border border-slate-200/70 dark:border-white/10">
+                                                        {formatDatePill(msg.createdAt)}
+                                                    </span>
                                                 </div>
                                             )}
-                                        </div>
-                                    </React.Fragment>
-                                );
-                            })
+
+                                            <div className={`flex flex-col ${isMine ? "items-end" : isSystem ? "items-center" : "items-start"}`}>
+                                                {isSystem ? (
+                                                    <span className="my-1 px-3.5 py-1.5 rounded-xl bg-white/85 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 text-[11px] font-semibold border border-slate-200/60 dark:border-white/10 text-center max-w-[85%] shadow-xs">
+                                                        {cleanJargon(msg.content)}
+                                                    </span>
+                                                ) : msg.isRevoked ? (
+                                                    <div className="px-3.5 py-2 rounded-2xl bg-white/70 dark:bg-slate-800/50 text-slate-400 text-xs italic border border-slate-200/60 dark:border-white/5">
+                                                        This message was deleted
+                                                    </div>
+                                                ) : (
+                                                    <div className={`max-w-[86%] sm:max-w-[78%] group relative flex flex-col ${isMine ? "items-end" : "items-start"}`}>
+                                                        {msg.type === "CONTACT_SHARE" ? (
+                                                            renderContactCard(msg)
+                                                        ) : (
+                                                            <div
+                                                                onClick={e => {
+                                                                    e.stopPropagation();
+                                                                    if (!msg.pending) setActiveMessageId(isActionBarOpen ? null : msg.id);
+                                                                }}
+                                                                className={`relative px-3.5 py-2 rounded-2xl shadow-xs text-[13.5px] sm:text-sm leading-relaxed cursor-pointer ${
+                                                                    isMine
+                                                                        ? "bg-[#d9fdd3] dark:bg-[#005c4b] text-slate-900 dark:text-white rounded-tr-xs border border-emerald-200/70 dark:border-emerald-700/40"
+                                                                        : "bg-white dark:bg-[#202c33] text-slate-900 dark:text-slate-100 rounded-tl-xs border border-slate-200/70 dark:border-white/10"
+                                                                }`}
+                                                            >
+                                                                {quotedReply && (
+                                                                    <div className="mb-2 px-2.5 py-1.5 rounded-lg bg-black/5 dark:bg-black/25 border-l-4 border-emerald-500 text-xs">
+                                                                        <p className="font-bold text-emerald-700 dark:text-emerald-300 text-[11px]">
+                                                                            {quotedReply.senderName}
+                                                                        </p>
+                                                                        <p className="text-slate-600 dark:text-slate-300 line-clamp-1">
+                                                                            {quotedReply.content}
+                                                                        </p>
+                                                                    </div>
+                                                                )}
+
+                                                                {photoUrl && (
+                                                                    <div className="mb-1.5 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-900 max-w-[260px]">
+                                                                        <img
+                                                                            src={photoUrl}
+                                                                            alt="Chat attachment"
+                                                                            onClick={e => {
+                                                                                e.stopPropagation();
+                                                                                setLightboxUrl(photoUrl);
+                                                                            }}
+                                                                            className="w-full max-h-60 object-cover cursor-zoom-in"
+                                                                        />
+                                                                    </div>
+                                                                )}
+
+                                                                {msg.content && msg.content !== "📷 Photo" && (
+                                                                    <p className="whitespace-pre-wrap break-words pr-12">
+                                                                        {cleanJargon(msg.content)}
+                                                                    </p>
+                                                                )}
+
+                                                                <div className="flex items-center justify-end gap-1 mt-0.5 text-[10px] text-slate-500 dark:text-slate-300/75 select-none">
+                                                                    <span>
+                                                                        {new Date(msg.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                                                                    </span>
+                                                                    {isMine && (
+                                                                        msg.pending ? (
+                                                                            <Check className="w-3 h-3 text-slate-400" />
+                                                                        ) : msg.isRead ? (
+                                                                            <CheckCheck className="w-3.5 h-3.5 text-sky-500 dark:text-sky-400" />
+                                                                        ) : (
+                                                                            <CheckCheck className="w-3.5 h-3.5 text-slate-400" />
+                                                                        )
+                                                                    )}
+                                                                </div>
+
+                                                                {/* Quick Action & Emoji Bar (Works on Mobile Tap & Desktop Hover) */}
+                                                                {!msg.pending && (
+                                                                    <div
+                                                                        onClick={e => e.stopPropagation()}
+                                                                        className={`absolute -top-9 ${
+                                                                            isMine ? "right-0" : "left-0"
+                                                                        } ${isActionBarOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none lg:group-hover:opacity-100 lg:group-hover:pointer-events-auto"} transition-opacity flex items-center gap-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/15 rounded-full px-2 py-1 shadow-lg z-20 whitespace-nowrap`}
+                                                                    >
+                                                                        {QUICK_REACTIONS.map(em => (
+                                                                            <button
+                                                                                key={em}
+                                                                                type="button"
+                                                                                onClick={() => handleReact(msg.id, em)}
+                                                                                className="text-sm hover:scale-125 transition-transform px-0.5 cursor-pointer"
+                                                                            >
+                                                                                {em}
+                                                                            </button>
+                                                                        ))}
+                                                                        <span className="w-px h-3.5 bg-slate-200 dark:bg-white/15 mx-0.5" />
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => {
+                                                                                setReplyingTo({
+                                                                                    id: msg.id,
+                                                                                    senderName: isMine ? "You" : partner?.name || "Peer",
+                                                                                    content: cleanJargon(msg.content) || "Photo"
+                                                                                });
+                                                                                setActiveMessageId(null);
+                                                                                textareaRef.current?.focus();
+                                                                            }}
+                                                                            className="p-1 text-slate-500 hover:text-emerald-600 cursor-pointer"
+                                                                            title="Reply"
+                                                                        >
+                                                                            <Reply className="w-3.5 h-3.5" />
+                                                                        </button>
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => copyMessage(msg.content, msg.id)}
+                                                                            className="p-1 text-slate-500 hover:text-cyan-600 cursor-pointer"
+                                                                            title="Copy"
+                                                                        >
+                                                                            {copiedId === msg.id ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                                                                        </button>
+                                                                        {isMine && (
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() => revokeMessage(msg.id)}
+                                                                                className="p-1 text-slate-500 hover:text-rose-500 cursor-pointer"
+                                                                                title="Delete"
+                                                                            >
+                                                                                <Trash2 className="w-3.5 h-3.5" />
+                                                                            </button>
+                                                                        )}
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        )}
+
+                                                        {/* Emoji Reaction Pills Row */}
+                                                        {reactionEntries.length > 0 && (
+                                                            <div className="flex flex-wrap gap-1 mt-1 px-1">
+                                                                {reactionEntries.map(([emoji, ids]) => {
+                                                                    const reactedByMe = ids.includes(currentUserId);
+                                                                    return (
+                                                                        <button
+                                                                            key={emoji}
+                                                                            type="button"
+                                                                            onClick={e => {
+                                                                                e.stopPropagation();
+                                                                                handleReact(msg.id, emoji);
+                                                                            }}
+                                                                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border shadow-xs cursor-pointer transition-transform active:scale-95 ${
+                                                                                reactedByMe
+                                                                                    ? "bg-emerald-50 dark:bg-emerald-500/20 border-emerald-400 text-emerald-700 dark:text-emerald-300"
+                                                                                    : "bg-white dark:bg-slate-800 border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200"
+                                                                            }`}
+                                                                        >
+                                                                            <span>{emoji}</span>
+                                                                            {ids.length > 1 && <span>{ids.length}</span>}
+                                                                        </button>
+                                                                    );
+                                                                })}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </React.Fragment>
+                                    );
+                                })
+                            )}
+                        </div>
+
+                        {/* Jump to Latest Button When Scrolled Up */}
+                        {showScrollBottom && (
+                            <button
+                                type="button"
+                                onClick={() => scrollToBottom(false)}
+                                className="absolute bottom-3 right-4 w-10 h-10 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/15 shadow-lg flex items-center justify-center text-slate-700 dark:text-white hover:border-emerald-500 cursor-pointer z-20"
+                                title="Jump to latest"
+                            >
+                                <ArrowDown className="w-4 h-4" />
+                            </button>
                         )}
                     </div>
 
@@ -800,8 +971,8 @@ export const ChatPanel = ({ swapId, onClose, currentUserId: propUserId }: ChatPa
                         </div>
                     )}
 
-                    {/* COMPOSER BAR */}
-                    <div className="relative z-40 p-3 sm:p-4 border-t border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-900/95 space-y-2">
+                    {/* RESPONSIVE COMPOSER WITH SAFE-AREA PADDING */}
+                    <div className="relative z-40 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4 border-t border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-900/95 space-y-2">
                         {muted && (
                             <div className="px-3 py-1 rounded-lg bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[11px] font-bold text-center">
                                 Notifications muted for this conversation
@@ -833,6 +1004,7 @@ export const ChatPanel = ({ swapId, onClose, currentUserId: propUserId }: ChatPa
                                         onEmojiClick={emojiData => {
                                             setInputText(prev => prev + emojiData.emoji);
                                             setShowEmojiPicker(false);
+                                            textareaRef.current?.focus();
                                         }}
                                         theme={isDark ? ("dark" as any) : ("light" as any)}
                                         lazyLoadEmojis={true}
@@ -856,7 +1028,7 @@ export const ChatPanel = ({ swapId, onClose, currentUserId: propUserId }: ChatPa
                                 }}
                             />
 
-                            <div className="flex items-center gap-1 flex-1 bg-white dark:bg-[#2a3942] border border-slate-200 dark:border-white/10 rounded-3xl px-2 py-1.5 shadow-xs focus-within:border-emerald-500">
+                            <div className="flex items-center gap-0.5 flex-1 bg-white dark:bg-[#2a3942] border border-slate-200 dark:border-white/10 rounded-3xl px-1.5 py-1 shadow-xs focus-within:border-emerald-500">
                                 <button
                                     type="button"
                                     onClick={() => setShowEmojiPicker(s => !s)}

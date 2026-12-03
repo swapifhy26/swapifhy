@@ -146,8 +146,8 @@ export default function Navbar({ isDark, setIsDark, toggleChatList }: { isDark: 
         <nav className={`fixed top-0 w-full z-[100] transition-all duration-300 pt-safe ${scrolled ? "bg-surface/90 backdrop-blur-md border-b border-border/80 py-3 md:py-4 shadow-md" : "bg-transparent py-4 md:py-7"}`}>
             <div className="max-w-7xl mx-auto px-6 flex items-center justify-between">
                 <Link href="/" className="flex items-center gap-3 transition-transform hover:scale-[1.02] group">
-                    <img src="/images/features/swapifhy-logo-DPxPDdg-.png" alt="Swapifhy Logo" className="h-[22px] w-auto drop-shadow-sm dark:brightness-125 transition-transform duration-500 group-hover:rotate-6" />
-                    <span className="hidden lg:block text-lg font-heading font-medium tracking-[-0.02em] text-foreground">Swapifhy</span>
+                    <img src="/images/swapifhy-mark.png" alt="Swapifhy Logo" className="h-7 md:h-8 w-auto drop-shadow-sm dark:brightness-110 transition-transform duration-500 group-hover:rotate-6" />
+                    <span className="hidden lg:block text-lg md:text-xl font-heading font-semibold tracking-[-0.02em] text-foreground">Swapifhy</span>
                 </Link>
 
                 <div className="hidden md:flex items-center gap-8 lg:gap-11 text-sm font-semibold text-foreground tracking-tight">

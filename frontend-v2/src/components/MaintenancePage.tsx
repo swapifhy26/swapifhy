@@ -84,9 +84,9 @@ export default function MaintenancePage({ remark, endTime }: { remark?: string, 
                     className="mb-10 md:mb-20"
                 >
                     <img 
-                        src="/images/features/swapifhy-logo-DPxPDdg-.png" 
+                        src="/images/swapifhy-mark.png" 
                         alt="Swapifhy Logo" 
-                        className="h-14 md:h-16 w-auto drop-shadow-xl dark:brightness-125 mx-auto hover:scale-105 transition-transform duration-500" 
+                        className="h-12 md:h-14 w-auto drop-shadow-xl dark:brightness-110 mx-auto hover:scale-105 transition-transform duration-500" 
                     />
                 </motion.div>
 

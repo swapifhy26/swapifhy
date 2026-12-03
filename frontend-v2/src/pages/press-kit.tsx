@@ -46,7 +46,7 @@ export default function PressKit() {
           <span className="text-sm font-medium text-muted-foreground">Back to Home</span>
         </Link>
         <div className="flex items-center gap-3">
-          <img src="/images/features/swapifhy-logo-DPxPDdg-.png" alt="Swapifhy Logo" className="w-8 h-8 rounded-md bg-white p-1" />
+          <img src="/images/swapifhy-mark.png" alt="Swapifhy Logo" className="w-9 h-9 object-contain rounded-md bg-white p-1" />
           <span className="font-heading font-semibold text-lg tracking-wide">Swapifhy</span>
         </div>
       </nav>
@@ -115,7 +115,7 @@ export default function PressKit() {
               </p>
               
               <div className="bg-white rounded-xl p-6 flex items-center justify-center mb-6 shadow-inner">
-                <img src="/images/features/swapifhy-logo-DPxPDdg-.png" alt="Swapifhy Official Logo" className="w-24 h-24 object-contain drop-shadow-md" />
+                <img src="/images/swapifhy-mark.png" alt="Swapifhy Official Logo" className="w-24 h-24 object-contain drop-shadow-md" />
               </div>
             </div>
             

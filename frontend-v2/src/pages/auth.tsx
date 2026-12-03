@@ -129,8 +129,9 @@ export default function Auth() {
                 <div className="flex items-center gap-3 z-10">
                     <div className="w-10 h-10 rounded-lg border border-border bg-white flex items-center justify-center p-1.5">
                         <img
-                            src="/images/features/swapifhy-logo-DPxPDdg-.png"
+                            src="/images/swapifhy-mark.png"
                             alt="Swapifhy Logo"
+                            className="w-full h-full object-contain"
                         />
                     </div>
                     <span className="text-lg font-heading font-medium text-foreground">

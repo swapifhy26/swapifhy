@@ -579,7 +579,7 @@ export default function Home() {
                             <Link href="/" className="flex items-center gap-4 mb-8 group w-fit cursor-pointer">
                                 <div className="w-11 h-11 rounded-xl bg-foreground/5 border border-border flex items-center justify-center p-2 group-hover:border-primary/40 transition-all">
                                     {/* ✅ Fixed logo path */}
-                                    <img src="/images/features/swapifhy-logo-DPxPDdg-.png" alt="Swapifhy Logo" className="w-full h-full object-contain" />
+                                    <img src="/images/swapifhy-mark.png" alt="Swapifhy Logo" className="w-full h-full object-contain" />
                                 </div>
                                 <div className="flex flex-col">
                                     <span className="text-lg font-heading font-black tracking-tight text-foreground uppercase leading-none">Swapifhy</span>

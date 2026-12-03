@@ -865,7 +865,7 @@ export default function SwapFeed() {
                                                 <span>Share</span>
                                             </button>
 
-                                            {activeUser?.id !== post.userId && (
+                                            {activeUser?.id !== post.userId && post.user?.name !== "Swapifhy" && (
                                                 <button
                                                     onClick={() => handleInitiateSync(post.userId)}
                                                     className="flex-1 flex items-center justify-center gap-2.5 py-2 rounded-xl text-[12px] font-bold text-primary bg-primary/5 hover:bg-primary/10 border border-primary/10 transition-all"

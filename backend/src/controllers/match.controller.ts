@@ -16,6 +16,7 @@ export const getExplore = async (req: AuthRequest, res: Response): Promise<void>
         const users = await prisma.user.findMany({
             where: {
                 id: { not: userId },
+                email: { not: "swapifhy.official@gmail.com" },
                 OR: [
                     { privacy: "PUBLIC" },
                     { followers: { some: { followerId: userId } } }
@@ -86,6 +87,7 @@ export const getMatches = async (req: AuthRequest, res: Response): Promise<void>
         const matches = await prisma.user.findMany({
             where: {
                 id: { not: userId },
+                email: { not: "swapifhy.official@gmail.com" },
                 OR: [
                     { privacy: "PUBLIC" },
                     { followers: { some: { followerId: userId } } }

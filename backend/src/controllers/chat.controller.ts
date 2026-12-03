@@ -1,23 +1,30 @@
 import prisma from '../prisma';
 import { sendWebPush } from "../utils/push";
 import { Response } from 'express';
-
-
-const BANNED_WORDS = ["porn", "sex", "nude", "nudes", "dick", "pussy", "whore", "slut", "bitch"];
 import { AuthRequest } from '../middleware/auth.middleware';
 
-
-
-// ── In-memory presence store (resets on server restart, fine for MVP) ──
-const onlineUsers = new Map<string, number>(); // userId → last heartbeat timestamp
+// ── In-memory presence store paired with DB lastActiveAt across workers ──
+const onlineUsers = new Map<string, number>(); // userId -> last heartbeat timestamp
 
 const streakCache = new Map<string, string>(); // userId -> "YYYY-MM-DD"
+
+const isUserRecentlyOnline = (userId: string, lastActiveAt?: Date | null): boolean => {
+    const now = Date.now();
+    const memTs = onlineUsers.get(userId);
+    if (memTs !== undefined && now - memTs < 45000) return true;
+    if (lastActiveAt && now - new Date(lastActiveAt).getTime() < 120000) return true;
+    return false;
+};
 
 export const heartbeat = async (req: AuthRequest, res: Response): Promise<void> => {
     const userId = req.user?.id;
     if (!userId) { res.status(401).json({ error: "Unauthorized" }); return; }
-    
+
     onlineUsers.set(userId, Date.now());
+    prisma.user.update({
+        where: { id: userId },
+        data: { lastActiveAt: new Date() }
+    }).catch(() => {});
 
     // --- DUOLINGO STREAK LOGIC (HEARTBEAT BASED) ---
     try {
@@ -121,13 +128,13 @@ export const initiateSync = async (req: AuthRequest, res: Response): Promise<voi
             swap = await prisma.swap.create({
                 data: { proposerId, receiverId, status: "PENDING", receiverSkillId: receiverSkillIds }
             });
-            // Award XP for proposing a swap
+            // Award XP for initiating a swap chat
             await prisma.user.update({ where: { id: proposerId }, data: { xp: { increment: 50 } } });
             await prisma.chatMessage.create({
                 data: {
                     swapId: swap.id,
                     senderId: "SYSTEM",
-                    content: "👋 Swap started! Welcome to your learning space. Please keep conversations friendly, respectful, and safe for everyone. Happy skill swapping!",
+                    content: "Swap chat started — say hello and introduce yourself!",
                     type: "TEXT"
                 }
             });
@@ -161,9 +168,9 @@ export const getConversations = async (req: AuthRequest, res: Response): Promise
         const swaps = await prisma.swap.findMany({
             where: { OR: [{ proposerId: userId }, { receiverId: userId }] },
             include: {
-                proposer: { select: { id: true, name: true, avatarUrl: true } },
-                receiver: { select: { id: true, name: true, avatarUrl: true } },
-                messages: { orderBy: { createdAt: 'desc' }, take: 3 },
+                proposer: { select: { id: true, name: true, avatarUrl: true, headline: true, lastActiveAt: true } },
+                receiver: { select: { id: true, name: true, avatarUrl: true, headline: true, lastActiveAt: true } },
+                messages: { orderBy: { createdAt: 'desc' }, take: 5 },
                 _count: {
                     select: {
                         messages: { where: { senderId: { not: userId }, isRead: false } }
@@ -171,22 +178,32 @@ export const getConversations = async (req: AuthRequest, res: Response): Promise
                 }
             },
             orderBy: { updatedAt: 'desc' },
-            take: 30
+            take: 50
         });
 
-        const now = Date.now();
         const formattedConversations = swaps.map(s => {
             const partner = s.proposerId === userId ? s.receiver : s.proposer;
-            const last = onlineUsers.get(partner.id);
-            const isOnline = last !== undefined && (now - last) < 35000;
-            
-              const validMessages = s.messages.filter(m => !(m.senderId.startsWith("SYSTEM_WARNING") && m.senderId !== `SYSTEM_WARNING_${userId}`));
-              return {
+            const isOnline = isUserRecentlyOnline(partner.id, partner.lastActiveAt);
+
+            const validMessages = s.messages.filter(
+                m => !m.senderId.startsWith("SYSTEM_WARNING") && !m.isRevoked
+            );
+            const latest = validMessages[0];
+            const preview =
+                latest?.type === "IMAGE"
+                    ? "📷 Photo"
+                    : latest?.type === "CONTACT_SHARE"
+                        ? "📇 Shared contact info"
+                        : latest?.content || "Tap to start chatting";
+
+            return {
                 swapId: s.id,
                 partnerId: partner.id,
                 partnerName: partner.name,
                 partnerAvatar: partner.avatarUrl,
-                lastMessage: validMessages[0]?.content || "No messages yet",
+                partnerHeadline: partner.headline,
+                lastActiveAt: partner.lastActiveAt,
+                lastMessage: preview,
                 status: s.status,
                 updatedAt: s.updatedAt,
                 isOnline,
@@ -211,8 +228,8 @@ export const getMessages = async (req: AuthRequest, res: Response): Promise<void
         const swap = await prisma.swap.findUnique({
             where: { id: swapId },
             include: {
-                proposer: { select: { id: true, name: true, avatarUrl: true, bio: true } },
-                receiver: { select: { id: true, name: true, avatarUrl: true, bio: true } }
+                proposer: { select: { id: true, name: true, avatarUrl: true, bio: true, headline: true, lastActiveAt: true } },
+                receiver: { select: { id: true, name: true, avatarUrl: true, bio: true, headline: true, lastActiveAt: true } }
             }
         });
 
@@ -243,21 +260,20 @@ export const getMessages = async (req: AuthRequest, res: Response): Promise<void
         }
 
         const partner = swap.proposerId === userId ? swap.receiver : swap.proposer;
-        const now = Date.now();
-        const last = onlineUsers.get(partner.id);
-        const isOnline = last !== undefined && (now - last) < 35000;
+        const isOnline = isUserRecentlyOnline(partner.id, partner.lastActiveAt);
 
-        const scrubbedMessages = messages.map(msg => {
-            if (msg.isRevoked) {
-                return { ...msg, details: null, content: "Contact info removed." };
-            }
-            // ✅ Parse details if it's a JSON string
-            let parsedDetails = msg.details;
-            try {
-                if (typeof msg.details === 'string') parsedDetails = JSON.parse(msg.details);
-            } catch { /* leave as-is */ }
-            return { ...msg, details: parsedDetails };
-        });
+        const scrubbedMessages = messages
+            .filter(msg => !msg.senderId?.startsWith("SYSTEM_WARNING"))
+            .map(msg => {
+                if (msg.isRevoked) {
+                    return { ...msg, details: null, content: "Message deleted." };
+                }
+                let parsedDetails = msg.details;
+                try {
+                    if (typeof msg.details === 'string') parsedDetails = JSON.parse(msg.details);
+                } catch { /* leave as-is */ }
+                return { ...msg, details: parsedDetails };
+            });
 
         res.status(200).json({ messages: scrubbedMessages, partner: { ...partner, isOnline }, status: swap.status, isProposer: swap.proposerId === userId });
     } catch (error) {
@@ -276,53 +292,37 @@ export const sendMessage = async (req: AuthRequest, res: Response): Promise<void
         if (swap.proposerId !== senderId && swap.receiverId !== senderId) {
             res.status(403).json({ error: "Unauthorized" }); return;
         }
-        if (type === "TEXT" && content) {
-            const lowerContent = content.toLowerCase();
-            const containsBanned = BANNED_WORDS.some(word => lowerContent.includes(word));
-            
-            if (containsBanned) {
-                // Send a system warning to the user instead
-                await prisma.chatMessage.create({
-                    data: {
-                        swapId,
-                        senderId: "SYSTEM_WARNING_" + senderId,
-                        content: "⚠️ WARNING: Your message violated our safety policy. All chats are recorded. Strict action and reporting to authorities will occur for harassment or explicit content.",
-                        type: "TEXT"
-                    }
-                });
-                res.status(400).json({ error: "Message violates safety policy." });
-                return;
-            }
-        }
 
+        const defaultContent =
+            type === "IMAGE"
+                ? "📷 Photo"
+                : type === "CONTACT_SHARE"
+                    ? "Contact info shared"
+                    : "Link shared";
 
         const message = await prisma.chatMessage.create({
             data: {
                 swapId,
                 senderId,
-                content: content || (type === "CONTACT_SHARE" ? "Contact info shared" : "Link shared"),
+                content: content || defaultContent,
                 type: type || "TEXT",
-                // ✅ Always store details as JSON string
                 details: details ? JSON.stringify(details) : undefined
             }
         });
         // Notify the partner about the new message
         if (type !== "SYSTEM") {
             const partnerId = swap.proposerId === senderId ? swap.receiverId : swap.proposerId;
-            
-            // Just push a new notification
+
             await prisma.notification.create({
                 data: {
                     userId: partnerId,
                     title: "New Message",
-                    message: `You received a new message.`,
+                    message: type === "IMAGE" ? "Sent you a photo" : `You received a new message.`,
                     type: "NEW_MESSAGE",
-                    link: "/explore"
+                    link: "/feed"
                 }
             });
 
-            // Get partner push subscription
-            console.log("Looking up Push Subscription for partner:", partnerId);
             const partner = await prisma.user.findUnique({
                 where: { id: partnerId },
                 select: { pushSubscription: true, name: true }
@@ -330,11 +330,10 @@ export const sendMessage = async (req: AuthRequest, res: Response): Promise<void
 
             if (partner && partner.pushSubscription) {
                 const sender = await prisma.user.findUnique({ where: { id: senderId }, select: { name: true }});
-                console.log("Sending Web Push to", partner.name);
                 const res = await sendWebPush(partner.pushSubscription, {
                     title: `New Message from ${sender?.name || 'Someone'}`,
-                    body: type === "TEXT" ? content : "Shared an attachment/contact with you",
-                    url: "https://swapifhy.vercel.app/explore"
+                    body: type === "TEXT" ? content : type === "IMAGE" ? "📷 Shared a photo" : "Shared contact info with you",
+                    url: "https://swapifhy.com/feed"
                 });
 
                 if (res === 'EXPIRED') {

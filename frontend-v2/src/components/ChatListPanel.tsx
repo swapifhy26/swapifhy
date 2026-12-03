@@ -1,18 +1,35 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, MessageSquare, User, Zap, Search, Clock, Wifi, WifiOff, Users } from "lucide-react";
+import {
+    X, MessageSquare, User, Zap, Search, Wifi, WifiOff,
+    Users, Plus, ArrowLeft, Sparkles
+} from "lucide-react";
 import { API_URL } from "../lib/api";
+import { haptic } from "../lib/haptics";
+import { resolveMediaUrl } from "../lib/profileThemes";
 
 interface Conversation {
     swapId: string;
     partnerId: string;
     partnerName: string;
     partnerAvatar?: string;
+    partnerHeadline?: string;
     isOnline?: boolean;
+    lastActiveAt?: string | null;
     lastMessage: string;
     status: string;
     updatedAt: string;
     unreadCount?: number;
+}
+
+interface QuickPeer {
+    id: string;
+    name: string;
+    avatarUrl?: string;
+    headline?: string;
+    teaching?: string[];
+    isOnline?: boolean;
 }
 
 interface ChatListPanelProps {
@@ -21,234 +38,488 @@ interface ChatListPanelProps {
     currentUserId?: string;
 }
 
-const cleanJargon = (text: string) => {
-    if (!text) return text;
+const cleanPreview = (text: string) => {
+    if (!text) return "Tap to start chatting";
+    if (/WARNING:|violated our safety policy/i.test(text)) return "Tap to open chat";
     return text
-        .replace(/Sync Protocol Initialized/gi, "Swap started")
+        .replace(/Sync Protocol Initialized/gi, "Connected on Swapifhy")
         .replace(/securely share coordinates/gi, "share contact info")
         .replace(/Privacy Protocol: Coordinates Revoked/gi, "Contact info removed")
         .replace(/Sync Bridge Shared/gi, "Link shared")
         .replace(/Contact Coordinates Shared/gi, "Contact info shared");
 };
 
-type FilterMode = "ALL" | "ONLINE" | "OFFLINE";
+const formatRelativeTime = (iso?: string) => {
+    if (!iso) return "";
+    const d = new Date(iso);
+    const diffMs = Date.now() - d.getTime();
+    const mins = Math.floor(diffMs / 60000);
+    if (mins < 1) return "Just now";
+    if (mins < 60) return `${mins}m`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `${hrs}h`;
+    const days = Math.floor(hrs / 24);
+    if (days === 1) return "Yesterday";
+    if (days < 7) return `${days}d`;
+    return d.toLocaleDateString([], { month: "short", day: "numeric" });
+};
 
-export const ChatListPanel = ({ onClose, onSelectChat, currentUserId }: ChatListPanelProps) => {
+type FilterMode = "ALL" | "ONLINE" | "UNREAD";
+
+export const ChatListPanel = ({ onClose, onSelectChat }: ChatListPanelProps) => {
     const [conversations, setConversations] = useState<Conversation[]>([]);
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState("");
     const [filter, setFilter] = useState<FilterMode>("ALL");
 
-    const fetchConversations = async () => {
+    // Quick Start New Chat Peer Browser
+    const [showNewChat, setShowNewChat] = useState(false);
+    const [peers, setPeers] = useState<QuickPeer[]>([]);
+    const [peersLoading, setPeersLoading] = useState(false);
+    const [startingPeerId, setStartingPeerId] = useState<string | null>(null);
+
+    const fetchConversations = useCallback(async () => {
         try {
             const token = localStorage.getItem("swapifhy_token");
+            if (!token) return;
             const res = await fetch(`${API_URL}/api/chat/conversations`, {
-                headers: { "Authorization": `Bearer ${token}` }
+                headers: { Authorization: `Bearer ${token}` }
             });
             const data = await res.json();
             if (data.conversations) {
-                // 🚧 TEMP: force everyone online until heartbeat deploy is fixed
-                setConversations(data.conversations.map((c: Conversation) => ({ ...c, isOnline: true })));
+                setConversations(data.conversations);
             }
         } catch (err) {
             console.error("Failed to fetch conversations", err);
         } finally {
             setLoading(false);
         }
-    };
+    }, []);
+
+    const fetchSuggestedPeers = useCallback(async () => {
+        setPeersLoading(true);
+        try {
+            const token = localStorage.getItem("swapifhy_token");
+            if (!token) return;
+            const res = await fetch(`${API_URL}/api/match/all`, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            const data = await res.json();
+            if (Array.isArray(data.matches)) {
+                setPeers(data.matches.slice(0, 60));
+            }
+        } catch (err) {
+            console.error("Failed to fetch peers", err);
+        } finally {
+            setPeersLoading(false);
+        }
+    }, []);
 
     useEffect(() => {
         fetchConversations();
-        const interval = setInterval(fetchConversations, 10000);
+        const interval = setInterval(fetchConversations, 8000);
         return () => clearInterval(interval);
-    }, []);
+    }, [fetchConversations]);
+
+    useEffect(() => {
+        if ((showNewChat || (!loading && conversations.length === 0)) && peers.length === 0) {
+            fetchSuggestedPeers();
+        }
+    }, [showNewChat, loading, conversations.length, peers.length, fetchSuggestedPeers]);
+
+    const handleStartDirectChat = async (peerId: string) => {
+        haptic.medium();
+        setStartingPeerId(peerId);
+        try {
+            const token = localStorage.getItem("swapifhy_token");
+            const res = await fetch(`${API_URL}/api/chat/sync`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+                body: JSON.stringify({ receiverId: peerId })
+            });
+            const data = await res.json();
+            if (data.swapId) {
+                onSelectChat(data.swapId);
+            }
+        } catch (err) {
+            console.error("Start chat failed", err);
+        } finally {
+            setStartingPeerId(null);
+        }
+    };
 
     const onlineCount = conversations.filter(c => c.isOnline).length;
-    const offlineCount = conversations.filter(c => !c.isOnline).length;
+    const unreadTotal = conversations.filter(c => (c.unreadCount || 0) > 0).length;
 
     const filteredConversations = conversations.filter(c => {
-        const matchesSearch = c.partnerName.toLowerCase().includes(searchQuery.toLowerCase());
+        const q = searchQuery.toLowerCase().trim();
+        const matchesSearch =
+            !q ||
+            c.partnerName.toLowerCase().includes(q) ||
+            (c.lastMessage || "").toLowerCase().includes(q);
         const matchesFilter =
-            filter === "ALL" ? true :
-            filter === "ONLINE" ? c.isOnline :
-            !c.isOnline;
+            filter === "ALL" ? true : filter === "ONLINE" ? Boolean(c.isOnline) : (c.unreadCount || 0) > 0;
         return matchesSearch && matchesFilter;
+    });
+
+    const filteredPeers = peers.filter(p => {
+        const q = searchQuery.toLowerCase().trim();
+        if (!q) return true;
+        return (
+            p.name?.toLowerCase().includes(q) ||
+            p.headline?.toLowerCase().includes(q) ||
+            (Array.isArray(p.teaching) && p.teaching.some(s => s.toLowerCase().includes(q)))
+        );
     });
 
     const filters: { mode: FilterMode; label: string; count: number; dot?: string }[] = [
         { mode: "ALL", label: "All", count: conversations.length },
-        { mode: "ONLINE", label: "Online", count: onlineCount, dot: "bg-green-500" },
-        { mode: "OFFLINE", label: "Offline", count: offlineCount, dot: "bg-zinc-600" },
+        { mode: "ONLINE", label: "Online", count: onlineCount, dot: "bg-emerald-500" },
+        { mode: "UNREAD", label: "Unread", count: unreadTotal, dot: "bg-cyan-500" }
     ];
 
     return (
         <AnimatePresence>
-            <div className="fixed top-0 sm:top-[85px] right-0 h-[100dvh] sm:h-[calc(100dvh-85px)] w-[100vw] sm:w-[380px] z-[200] sm:z-[160] shadow-3xl">
+            <div className="fixed inset-0 z-[200] flex justify-end">
+                {/* Soft Click-Outside Backdrop */}
                 <motion.div
-                    initial={{ x: "100%", opacity: 0 }}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    onClick={onClose}
+                    className="fixed inset-0 bg-slate-950/35 backdrop-blur-[2px]"
+                />
+
+                {/* Full-Height Light/Dark WhatsApp-Style Chat Drawer */}
+                <motion.aside
+                    initial={{ x: "100%", opacity: 0.6 }}
                     animate={{ x: 0, opacity: 1 }}
-                    exit={{ x: "100%", opacity: 0 }}
-                    transition={{ type: "spring", damping: 30, stiffness: 180 }}
-                    className="h-full bg-slate-950/95 border-l border-white/10 flex flex-col shadow-3xl backdrop-blur-[40px] overflow-hidden"
+                    exit={{ x: "100%", opacity: 0.6 }}
+                    transition={{ type: "spring", damping: 28, stiffness: 260 }}
+                    className="relative z-10 h-[100dvh] w-full sm:w-[410px] bg-white dark:bg-slate-950 border-l border-slate-200 dark:border-white/10 flex flex-col shadow-2xl overflow-hidden"
                 >
                     {/* Header */}
-                    <div className="px-6 py-6 border-b border-white/5 flex items-center justify-between bg-white/[0.02]">
+                    <div className="px-5 py-4 border-b border-slate-200/80 dark:border-white/10 flex items-center justify-between bg-slate-50/80 dark:bg-white/[0.02]">
                         <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shadow-lg shadow-primary/10">
-                                <MessageSquare className="w-5 h-5" />
-                            </div>
+                            {showNewChat ? (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        haptic.light();
+                                        setShowNewChat(false);
+                                        setSearchQuery("");
+                                    }}
+                                    className="w-9 h-9 rounded-xl bg-white dark:bg-white/10 border border-slate-200 dark:border-white/10 flex items-center justify-center text-slate-700 dark:text-white hover:border-emerald-400 transition-colors cursor-pointer"
+                                >
+                                    <ArrowLeft className="w-4 h-4" />
+                                </button>
+                            ) : (
+                                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-md shadow-emerald-500/20">
+                                    <MessageSquare className="w-5 h-5" />
+                                </div>
+                            )}
+
                             <div>
-                                <h4 className="text-[15px] font-black text-white uppercase tracking-widest font-heading leading-none">Swap Hub</h4>
-                                <p className="text-[9px] font-bold text-zinc-600 uppercase tracking-widest mt-0.5">
-                                    <span className="text-green-400">{onlineCount} online</span>
-                                    <span className="mx-1.5 opacity-30">·</span>
-                                    {offlineCount} offline
+                                <h4 className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight leading-none">
+                                    {showNewChat ? "Start New Chat" : "Messages & Swaps"}
+                                </h4>
+                                <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-1">
+                                    {showNewChat ? (
+                                        "Pick anyone to message freely"
+                                    ) : (
+                                        <>
+                                            <span className="text-emerald-600 dark:text-emerald-400 font-bold">{onlineCount} online</span>
+                                            <span className="mx-1.5 opacity-40">·</span>
+                                            {conversations.length} chats
+                                        </>
+                                    )}
                                 </p>
                             </div>
                         </div>
-                        <button onClick={onClose} className="p-2 hover:bg-white/5 rounded-lg text-zinc-500 hover:text-white transition-all">
-                            <X className="w-5 h-5" />
-                        </button>
+
+                        <div className="flex items-center gap-1.5">
+                            {!showNewChat && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        haptic.light();
+                                        setShowNewChat(true);
+                                        setSearchQuery("");
+                                    }}
+                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                                >
+                                    <Plus className="w-3.5 h-3.5" /> New Chat
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                onClick={onClose}
+                                className="p-2 hover:bg-slate-200/70 dark:hover:bg-white/10 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer"
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
                     </div>
 
-                    {/* Search */}
-                    <div className="px-4 pt-4 pb-3 border-b border-white/5">
-                        <div className="relative mb-3">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+                    {/* Search + Filters */}
+                    <div className="px-4 pt-3.5 pb-3 border-b border-slate-200/80 dark:border-white/10 space-y-2.5">
+                        <div className="relative">
+                            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                             <input
                                 type="text"
-                                placeholder="Search conversations..."
+                                placeholder={showNewChat ? "Search peers by name or skill..." : "Search chats or messages..."}
                                 value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                className="w-full bg-white/[0.03] border border-white/5 rounded-xl py-2.5 pl-10 pr-4 text-[13px] text-white placeholder:text-zinc-700 focus:outline-none focus:border-primary/40 transition-all"
+                                onChange={e => setSearchQuery(e.target.value)}
+                                className="w-full bg-slate-100/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl py-2.5 pl-10 pr-8 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 transition-all"
                             />
+                            {searchQuery && (
+                                <button
+                                    type="button"
+                                    onClick={() => setSearchQuery("")}
+                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                                >
+                                    <X className="w-3.5 h-3.5" />
+                                </button>
+                            )}
                         </div>
 
-                        {/* Filter Tabs */}
-                        <div className="flex gap-1.5">
-                            {filters.map(({ mode, label, count, dot }) => (
-                                <button
-                                    key={mode}
-                                    onClick={() => setFilter(mode)}
-                                    className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${
-                                        filter === mode
-                                            ? "bg-white/10 text-white border border-white/10"
-                                            : "text-zinc-600 hover:text-zinc-400 hover:bg-white/5 border border-transparent"
-                                    }`}
-                                >
-                                    {dot && (
-                                        <span className={`w-1.5 h-1.5 rounded-full ${dot} ${mode === "ONLINE" ? "shadow-[0_0_6px_rgba(34,197,94,0.8)]" : ""}`} />
-                                    )}
-                                    {mode === "ALL" && <Users className="w-3 h-3" />}
-                                    {label}
-                                    <span className={`ml-0.5 text-[9px] ${filter === mode ? "text-zinc-400" : "text-zinc-700"}`}>
-                                        {count}
-                                    </span>
-                                    {filter === mode && (
-                                        <motion.div
-                                            layoutId="filterUnderline"
-                                            className="absolute bottom-0 left-2 right-2 h-px bg-primary/60 rounded-full"
-                                        />
-                                    )}
-                                </button>
-                            ))}
-                        </div>
+                        {!showNewChat && (
+                            <div className="flex gap-1.5">
+                                {filters.map(({ mode, label, count, dot }) => {
+                                    const isActive = filter === mode;
+                                    return (
+                                        <button
+                                            key={mode}
+                                            type="button"
+                                            onClick={() => {
+                                                haptic.light();
+                                                setFilter(mode);
+                                            }}
+                                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                                                isActive
+                                                    ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-xs"
+                                                    : "bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                                            }`}
+                                        >
+                                            {dot && <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />}
+                                            {mode === "ALL" && <Users className="w-3 h-3" />}
+                                            <span>{label}</span>
+                                            <span className={`text-[10px] ${isActive ? "opacity-80" : "opacity-60"}`}>{count}</span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        )}
                     </div>
 
-                    {/* Conversations List */}
-                    <div className="flex-1 overflow-y-auto p-2 space-y-1 custom-scrollbar">
-                        {loading ? (
-                            <div className="p-8 text-center opacity-40">
-                                <Zap className="w-6 h-6 text-indigo-400 animate-pulse mx-auto mb-2" />
-                                <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Connecting...</p>
+                    {/* Body */}
+                    <div className="flex-1 overflow-y-auto p-2.5 space-y-1 custom-scrollbar">
+                        {showNewChat ? (
+                            peersLoading ? (
+                                <div className="p-8 text-center space-y-2">
+                                    <Zap className="w-6 h-6 text-emerald-500 animate-pulse mx-auto" />
+                                    <p className="text-xs font-semibold text-slate-500">Loading community members...</p>
+                                </div>
+                            ) : filteredPeers.length === 0 ? (
+                                <div className="p-10 text-center space-y-2">
+                                    <User className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
+                                    <p className="text-sm font-bold text-slate-700 dark:text-slate-300">No peers found</p>
+                                    <p className="text-xs text-slate-500">Try a different name or skill keyword.</p>
+                                </div>
+                            ) : (
+                                filteredPeers.map(peer => {
+                                    const av = resolveMediaUrl(peer.avatarUrl);
+                                    const busy = startingPeerId === peer.id;
+                                    return (
+                                        <button
+                                            key={peer.id}
+                                            type="button"
+                                            disabled={busy}
+                                            onClick={() => handleStartDirectChat(peer.id)}
+                                            className="w-full p-3 rounded-2xl flex items-center justify-between gap-3 hover:bg-slate-100/80 dark:hover:bg-white/[0.04] transition-all text-left cursor-pointer group"
+                                        >
+                                            <div className="flex items-center gap-3 min-w-0">
+                                                <div className="relative shrink-0">
+                                                    <div className="w-11 h-11 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-white font-bold flex items-center justify-center overflow-hidden">
+                                                        {av ? <img src={av} alt={peer.name} className="w-full h-full object-cover" /> : peer.name?.[0]?.toUpperCase() || "U"}
+                                                    </div>
+                                                    {peer.isOnline && (
+                                                        <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-950" />
+                                                    )}
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <p className="text-sm font-bold text-slate-900 dark:text-white truncate group-hover:text-emerald-600 transition-colors">
+                                                        {peer.name}
+                                                    </p>
+                                                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                                                        {peer.headline?.trim() || (peer.teaching?.length ? `Teaches ${peer.teaching.slice(0, 2).join(", ")}` : "Swapifhy Member")}
+                                                    </p>
+                                                </div>
+                                            </div>
+
+                                            <span className="px-3 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-bold shrink-0">
+                                                {busy ? "Opening..." : "Message"}
+                                            </span>
+                                        </button>
+                                    );
+                                })
+                            )
+                        ) : loading ? (
+                            <div className="space-y-2 p-2 animate-pulse">
+                                {[1, 2, 3, 4].map(i => (
+                                    <div key={i} className="h-16 rounded-2xl bg-slate-100 dark:bg-white/5" />
+                                ))}
                             </div>
                         ) : filteredConversations.length === 0 ? (
-                            <div className="p-12 text-center opacity-40">
-                                {filter === "ONLINE" ? (
-                                    <>
-                                        <Wifi className="w-8 h-8 text-zinc-700 mx-auto mb-4" />
-                                        <p className="text-[11px] font-bold uppercase tracking-widest text-zinc-500">No one online right now</p>
-                                    </>
-                                ) : filter === "OFFLINE" ? (
-                                    <>
-                                        <WifiOff className="w-8 h-8 text-zinc-700 mx-auto mb-4" />
-                                        <p className="text-[11px] font-bold uppercase tracking-widest text-zinc-500">No offline contacts</p>
-                                    </>
-                                ) : (
-                                    <>
-                                        <User className="w-8 h-8 text-zinc-700 mx-auto mb-4" />
-                                        <p className="text-[11px] font-bold uppercase tracking-widest text-zinc-500">No Active Swaps</p>
-                                        <p className="text-[10px] text-zinc-600 mt-2 font-medium">Start a swap from the Explore or Feed sections.</p>
-                                    </>
+                            <div className="p-4 space-y-5">
+                                <div className="p-6 rounded-3xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 text-center space-y-2.5">
+                                    {filter === "ONLINE" ? (
+                                        <>
+                                            <Wifi className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
+                                            <p className="text-sm font-bold text-slate-800 dark:text-slate-200">No contacts online right now</p>
+                                            <p className="text-xs text-slate-500 dark:text-slate-400">Your messages are saved anytime — send one whenever you&apos;re ready.</p>
+                                        </>
+                                    ) : filter === "UNREAD" ? (
+                                        <>
+                                            <WifiOff className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
+                                            <p className="text-sm font-bold text-slate-800 dark:text-slate-200">You&apos;re all caught up!</p>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 flex items-center justify-center mx-auto">
+                                                <Sparkles className="w-6 h-6" />
+                                            </div>
+                                            <p className="text-sm font-extrabold text-slate-900 dark:text-white">Start Your First Conversation</p>
+                                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                                                Chat freely with anyone below or tap New Chat to pick a skill partner.
+                                            </p>
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowNewChat(true)}
+                                                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 text-white text-xs font-bold hover:bg-emerald-600 transition-colors cursor-pointer"
+                                            >
+                                                <Plus className="w-3.5 h-3.5" /> Browse All People
+                                            </button>
+                                        </>
+                                    )}
+                                </div>
+
+                                {/* Quick Suggested Peers Right Inside Empty Hub */}
+                                {filter === "ALL" && peers.length > 0 && (
+                                    <div className="space-y-2">
+                                        <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 px-2">
+                                            Quick Message Suggestions
+                                        </p>
+                                        {peers.slice(0, 5).map(peer => {
+                                            const av = resolveMediaUrl(peer.avatarUrl);
+                                            const busy = startingPeerId === peer.id;
+                                            return (
+                                                <button
+                                                    key={peer.id}
+                                                    type="button"
+                                                    disabled={busy}
+                                                    onClick={() => handleStartDirectChat(peer.id)}
+                                                    className="w-full p-3 rounded-2xl bg-white dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 hover:border-emerald-400 flex items-center justify-between gap-3 text-left cursor-pointer transition-all"
+                                                >
+                                                    <div className="flex items-center gap-3 min-w-0">
+                                                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-cyan-500 to-indigo-600 text-white font-bold flex items-center justify-center overflow-hidden shrink-0">
+                                                            {av ? <img src={av} alt={peer.name} className="w-full h-full object-cover" /> : peer.name?.[0]?.toUpperCase() || "U"}
+                                                        </div>
+                                                        <div className="min-w-0">
+                                                            <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">{peer.name}</p>
+                                                            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                                                {peer.teaching?.slice(0, 2).join(", ") || "Open to chat"}
+                                                            </p>
+                                                        </div>
+                                                    </div>
+                                                    <span className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold shrink-0">
+                                                        {busy ? "..." : "Chat"}
+                                                    </span>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
                                 )}
                             </div>
                         ) : (
                             <AnimatePresence mode="popLayout">
-                                {filteredConversations.map((conv) => (
-                                    <motion.button
-                                        key={conv.swapId}
-                                        layout
-                                        initial={{ opacity: 0, y: 8 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        exit={{ opacity: 0, scale: 0.95 }}
-                                        onClick={() => onSelectChat(conv.swapId)}
-                                        className="w-full p-4 rounded-2xl flex items-center gap-4 hover:bg-white/[0.04] border border-transparent hover:border-white/5 transition-all group text-left"
-                                    >
-                                        <div className="relative shrink-0">
-                                            {conv.partnerAvatar ? (
-                                                <img src={conv.partnerAvatar} alt={conv.partnerName} className="w-12 h-12 rounded-[1.25rem] border border-white/10 object-cover shadow-lg" />
-                                            ) : (
-                                                <div className="w-12 h-12 rounded-[1.25rem] bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 group-hover:scale-105 transition-transform">
-                                                    <User className="w-6 h-6" />
-                                                </div>
-                                            )}
-                                            {/* Online/offline dot */}
-                                            <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-slate-950 rounded-full flex items-center justify-center border-2 border-slate-950">
-                                                {conv.isOnline ? (
-                                                    <div className="w-2 h-2 bg-green-500 rounded-full shadow-[0_0_8px_rgba(34,197,94,0.7)] animate-pulse" />
+                                {filteredConversations.map(conv => {
+                                    const av = resolveMediaUrl(conv.partnerAvatar);
+                                    return (
+                                        <motion.button
+                                            key={conv.swapId}
+                                            type="button"
+                                            layout
+                                            initial={{ opacity: 0, y: 6 }}
+                                            animate={{ opacity: 1, y: 0 }}
+                                            exit={{ opacity: 0, scale: 0.96 }}
+                                            onClick={() => {
+                                                haptic.light();
+                                                onSelectChat(conv.swapId);
+                                            }}
+                                            className="w-full p-3 rounded-2xl flex items-center gap-3.5 hover:bg-slate-100/80 dark:hover:bg-white/[0.05] border border-transparent hover:border-slate-200/70 dark:hover:border-white/10 transition-all group text-left cursor-pointer"
+                                        >
+                                            <div className="relative shrink-0">
+                                                {av ? (
+                                                    <img
+                                                        src={av}
+                                                        alt={conv.partnerName}
+                                                        className="w-12 h-12 rounded-full border border-slate-200 dark:border-white/10 object-cover"
+                                                    />
                                                 ) : (
-                                                    <div className="w-2 h-2 bg-zinc-600 rounded-full" />
+                                                    <div className="w-12 h-12 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-white font-extrabold text-base flex items-center justify-center shadow-xs">
+                                                        {conv.partnerName?.[0]?.toUpperCase() || "S"}
+                                                    </div>
                                                 )}
+                                                <div className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-white dark:bg-slate-950 rounded-full flex items-center justify-center">
+                                                    <span
+                                                        className={`w-2.5 h-2.5 rounded-full ${
+                                                            conv.isOnline ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-600"
+                                                        }`}
+                                                    />
+                                                </div>
                                             </div>
-                                        </div>
 
-                                        <div className="flex-1 min-w-0">
-                                            <div className="flex items-center justify-between mb-1">
-                                                <div className="flex items-center gap-2 min-w-0">
-                                                    <h5 className="text-[14px] font-bold text-white group-hover:text-primary transition-colors truncate">
+                                            <div className="flex-1 min-w-0">
+                                                <div className="flex items-center justify-between gap-2 mb-0.5">
+                                                    <h5 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors truncate">
                                                         {conv.partnerName}
                                                     </h5>
-                                                    {conv.isOnline && (
-                                                        <span className="text-[8px] font-black text-green-400 uppercase tracking-widest shrink-0">online</span>
-                                                    )}
-                                                </div>
-                                                <div className="flex items-center shrink-0">
-                                                    <span className="text-[9px] font-bold text-zinc-600 uppercase tracking-tighter flex items-center gap-1.5 ml-2">
-                                                        <Clock className="w-2.5 h-2.5" />
-                                                        {new Date(conv.updatedAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}
+                                                    <span
+                                                        className={`text-[11px] font-semibold shrink-0 ${
+                                                            conv.unreadCount ? "text-emerald-600 dark:text-emerald-400 font-bold" : "text-slate-400"
+                                                        }`}
+                                                    >
+                                                        {formatRelativeTime(conv.updatedAt)}
                                                     </span>
+                                                </div>
+
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                                                        {cleanPreview(conv.lastMessage)}
+                                                    </p>
                                                     {conv.unreadCount ? (
-                                                        <span className="flex items-center justify-center bg-primary text-white text-[9px] font-black rounded-full min-w-[16px] h-4 px-1 shadow-[0_0_8px_rgba(75,100,250,0.5)] ml-2">
+                                                        <span className="flex items-center justify-center bg-emerald-500 text-white text-[10px] font-extrabold rounded-full min-w-[20px] h-5 px-1.5 shrink-0">
                                                             {conv.unreadCount}
                                                         </span>
                                                     ) : null}
                                                 </div>
                                             </div>
-                                            <p className="text-[12px] text-zinc-500 truncate group-hover:text-zinc-400 transition-colors">
-                                                {cleanJargon(conv.lastMessage)}
-                                            </p>
-                                        </div>
-                                    </motion.button>
-                                ))}
+                                        </motion.button>
+                                    );
+                                })}
                             </AnimatePresence>
                         )}
                     </div>
 
                     {/* Footer */}
-                    <div className="p-6 border-t border-white/5 opacity-30">
-                        <p className="text-[8px] font-black uppercase tracking-[0.4em] text-zinc-600 text-center">Swapifhy Platform</p>
+                    <div className="px-5 py-3 border-t border-slate-200/80 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.02] flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                        <Link href="/explore" onClick={onClose} className="font-bold hover:text-emerald-600 transition-colors">
+                            Explore Directory →
+                        </Link>
+                        <span className="font-semibold">Swapifhy Chat</span>
                     </div>
-                </motion.div>
+                </motion.aside>
             </div>
         </AnimatePresence>
     );

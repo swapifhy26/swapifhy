@@ -293,12 +293,31 @@ export const markStreak = async (req: AuthRequest, res: Response): Promise<void>
 
         if (currentStreak > highestStreak) highestStreak = currentStreak;
 
-        await prisma.user.update({
+        const now = new Date();
+        const xpAwarded = 25;
+        const updatedUser = await prisma.user.update({
             where: { id: userId },
-            data: { currentStreak, highestStreak, lastStreakDate: new Date() }
+            data: {
+                currentStreak,
+                highestStreak,
+                lastStreakDate: now,
+                xp: { increment: xpAwarded }
+            },
+            select: {
+                currentStreak: true,
+                highestStreak: true,
+                lastStreakDate: true,
+                xp: true
+            }
         });
 
-        res.status(200).json({ currentStreak, highestStreak, lastStreakDate: new Date() });
+        res.status(200).json({
+            currentStreak: updatedUser.currentStreak,
+            highestStreak: updatedUser.highestStreak,
+            lastStreakDate: updatedUser.lastStreakDate,
+            xp: updatedUser.xp,
+            xpAwarded
+        });
     } catch (err) {
         console.error(err);
         res.status(500).json({ error: "Failed to mark streak" });

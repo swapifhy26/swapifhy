@@ -114,7 +114,7 @@ export const getMentorships = async (req: AuthRequest, res: Response): Promise<v
         const teaching = await prisma.mentorship.findMany({
             where: { teacherId: userId, status: "ACTIVE" },
             include: {
-                student: { select: { name: true, avatarUrl: true } },
+                student: { select: { id: true, name: true, avatarUrl: true } },
                 skill: true,
                 classes: true,
                 assignments: true,
@@ -126,7 +126,7 @@ export const getMentorships = async (req: AuthRequest, res: Response): Promise<v
         const learning = await prisma.mentorship.findMany({
             where: { studentId: userId, status: "ACTIVE" },
             include: {
-                teacher: { select: { name: true, avatarUrl: true } },
+                teacher: { select: { id: true, name: true, avatarUrl: true } },
                 skill: true,
                 classes: true,
                 assignments: true,
@@ -144,10 +144,16 @@ export const getMentorships = async (req: AuthRequest, res: Response): Promise<v
 export const updateMentorshipProgress = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const id = req.params.id as string;
-        const { nextMilestone, meetingLink } = req.body;
+        const { nextMilestone, meetingLink, targetDurationHours } = req.body;
+        const data: any = {};
+        if (nextMilestone !== undefined) data.nextMilestone = nextMilestone;
+        if (meetingLink !== undefined) data.meetingLink = meetingLink;
+        if (targetDurationHours !== undefined && !Number.isNaN(Number(targetDurationHours))) {
+            data.targetDurationHours = Math.max(0, Number(targetDurationHours));
+        }
         const updated = await prisma.mentorship.update({
             where: { id },
-            data: { nextMilestone, meetingLink }
+            data
         });
         res.status(200).json(updated);
     } catch (err) {

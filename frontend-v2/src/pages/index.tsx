@@ -1,70 +1,15 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState } from "react";
 import { useRouter } from "next/router";
 import Link from "next/link";
 import { Sparkles, Quote, Zap, Code, Shield, Users, Globe, ArrowRight, Mail, Star, Heart, CheckCircle, Info, Linkedin, Instagram, ExternalLink, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { teamData } from "../config/teamData";
 
-// ── Swapifhy Glow Card ──
+// ── High-performance CSS-only Card (zero JS animation overhead) ──
 const GlowCard = ({ children, className }: { children: React.ReactNode; className?: string }) => {
-    const [hovered, setHovered] = useState(false);
-    const [angle, setAngle] = useState(0);
-    const rafRef = useRef<number | null>(null);
-    const startRef = useRef<number | null>(null);
-    const DURATION = 2400;
-
-    useEffect(() => {
-        if (!hovered) {
-            if (rafRef.current) cancelAnimationFrame(rafRef.current);
-            setAngle(0);
-            return;
-        }
-        startRef.current = null;
-        const tick = (now: number) => {
-            if (!startRef.current) startRef.current = now;
-            const elapsed = now - startRef.current;
-            const progress = Math.min(elapsed / DURATION, 1);
-            setAngle(progress * 360);
-            if (progress < 1) {
-                rafRef.current = requestAnimationFrame(tick);
-            }
-        };
-        rafRef.current = requestAnimationFrame(tick);
-        return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current); };
-    }, [hovered]);
-
-    const gradient = `conic-gradient(from ${angle}deg at 50% 50%, #5BC4C0, #6B8FD4, #F07060, #5BC4C0)`;
-
     return (
-        <div
-            className={`relative rounded-[3.5rem] ${className ?? ""}`}
-            onMouseEnter={() => setHovered(true)}
-            onMouseLeave={() => setHovered(false)}
-        >
-            {/* Glow behind card */}
-            <div
-                className="absolute inset-0 rounded-[3.5rem] pointer-events-none transition-opacity duration-500"
-                style={{
-                    background: gradient,
-                    opacity: hovered ? 0.18 : 0,
-                    filter: "blur(18px)",
-                    transform: "scale(1.04)",
-                }}
-            />
-            {/* Spinning border ring */}
-            <div
-                className="absolute inset-0 rounded-[3.5rem] pointer-events-none transition-opacity duration-300"
-                style={{
-                    padding: "1.5px",
-                    background: hovered ? gradient : "transparent",
-                    opacity: hovered ? 1 : 0,
-                    WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)",
-                    WebkitMaskComposite: "xor",
-                    maskComposite: "exclude",
-                }}
-            />
-            {/* Content */}
-            <div className="relative z-10 h-full rounded-[3.5rem] overflow-hidden">
+        <div className={`relative rounded-[2.5rem] md:rounded-[3.5rem] transition-transform duration-200 hover:-translate-y-1 performance-card ${className ?? ""}`}>
+            <div className="relative z-10 h-full rounded-[2.5rem] md:rounded-[3.5rem] overflow-hidden">
                 {children}
             </div>
         </div>
@@ -228,20 +173,13 @@ export default function Home() {
     };
 
     return (
-        <div className="w-full flex flex-col items-center bg-background scroll-smooth font-sans bg-grid transition-all duration-1000">
-            {/* PRO-GRADE GLOBAL DEPTH */}
-            <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
-                <div className="mesh-orb-pro orb-blue-pro opacity-20 top-[-20%] left-[-10%]" />
-                <div className="mesh-orb-pro orb-pink-pro opacity-10 bottom-[-10%] right-[-10%]" />
-                <div className="absolute inset-0 opacity-[0.02]" style={{ backgroundImage: "radial-gradient(circle at 2px 2px, white 1px, transparent 0)", backgroundSize: "48px 48px" }} />
-            </div>
-
+        <div className="w-full overflow-x-clip flex flex-col items-center bg-background font-sans bg-grid transition-colors duration-500">
             {/* HERO SECTION */}
-            <section className="w-full max-w-7xl mx-auto px-6 text-center mt-44 lg:mt-60 relative z-20 mb-40">
+            <section className="w-full max-w-7xl mx-auto px-5 sm:px-6 text-center mt-32 sm:mt-44 lg:mt-56 relative z-20 mb-28 sm:mb-40">
                 <motion.div
                     initial={{ opacity: 0, y: 15 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className="inline-flex items-center gap-3 px-8 py-3 rounded-full border border-border glass-elite text-primary font-tech text-[10px] uppercase tracking-[0.6em] mb-16 shadow-2xl backdrop-blur-3xl"
+                    className="inline-flex items-center gap-3 px-6 sm:px-8 py-2.5 sm:py-3 rounded-full border border-border glass-elite text-primary font-tech text-[10px] uppercase tracking-[0.3em] sm:tracking-[0.6em] mb-10 sm:mb-16 shadow-2xl"
                 >
                     <span className="w-2.5 h-2.5 rounded-full bg-primary animate-pulse" /> Status: Online
                 </motion.div>
@@ -250,7 +188,7 @@ export default function Home() {
                     initial={{ opacity: 0, y: 40 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.1, duration: 0.8, ease: "easeOut" }}
-                    className="text-4xl sm:text-5xl md:text-7xl font-heading font-black tracking-tight leading-[0.95] mb-10 text-foreground uppercase"
+                    className="text-4xl sm:text-5xl md:text-7xl font-heading font-black tracking-tight leading-[0.95] mb-8 sm:mb-10 text-foreground uppercase"
                 >
                     Learn <span className="text-secondary text-gradient-elite">alongside</span> peers.<br />
                     Not <span className="text-foreground">beneath</span> them.
@@ -260,7 +198,7 @@ export default function Home() {
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.3 }}
-                    className="text-base md:text-xl text-muted-foreground font-medium mb-12 max-w-2xl mx-auto leading-relaxed tracking-normal"
+                    className="text-base md:text-xl text-muted-foreground font-medium mb-10 sm:mb-12 max-w-2xl mx-auto leading-relaxed tracking-normal"
                 >
                     Solitary learning is a thing of the past. Awkward outreach is over.<br />
                     <span className="text-foreground tracking-wide font-bold">Discover. Connect. Swap.</span>
@@ -270,27 +208,27 @@ export default function Home() {
                     initial={{ opacity: 0, scale: 0.95 }}
                     animate={{ opacity: 1, scale: 1 }}
                     transition={{ delay: 0.4 }}
-                    className="flex flex-col items-center"
+                    className="flex flex-col items-center w-full"
                 >
                     <button
                         onClick={() => router.push("/auth")}
-                        className="btn-elite text-[13px] tracking-[0.4em] !px-16 !py-8 !rounded-[3rem] group overflow-hidden shadow-2xl"
+                        className="btn-elite inline-flex items-center justify-center max-w-full text-xs sm:text-[13px] tracking-[0.2em] sm:tracking-[0.4em] px-8 py-5 sm:px-14 sm:py-7 rounded-full sm:rounded-[3rem] group overflow-hidden shadow-2xl"
                     >
                         <span className="relative z-10 transition-transform group-hover:scale-105 inline-block font-tech font-black">REQUEST BETA ACCESS</span>
-                        <ArrowRight className="w-6 h-6 ml-6 group-hover:translate-x-3 transition-transform" />
+                        <ArrowRight className="w-5 h-5 sm:w-6 sm:h-6 ml-3 sm:ml-6 shrink-0 group-hover:translate-x-2 transition-transform" />
                         <div className="absolute inset-x-0 bottom-0 h-[100%] bg-primary/10 opacity-0 group-hover:opacity-100 transition-opacity" />
                     </button>
-                    <p className="mt-12 text-muted font-tech text-[10px] tracking-[0.6em] uppercase opacity-40 font-bold">Community // Skill Swap Platform</p>
+                    <p className="mt-10 sm:mt-12 text-muted font-tech text-[10px] tracking-[0.35em] sm:tracking-[0.6em] uppercase opacity-40 font-bold">Community // Skill Swap Platform</p>
                 </motion.div>
             </section>
 
             {/* MARQUEE */}
-            <div className="w-[110vw] mx-[-5vw] overflow-hidden py-10 glass-elite backdrop-blur-3xl border-y border-border relative z-20 shadow-xl mb-40 group">
+            <div className="w-full overflow-hidden py-8 sm:py-10 glass-elite border-y border-border relative z-20 shadow-xl mb-28 sm:mb-40 group">
                 <motion.div
                     initial={{ x: 0 }}
                     animate={{ x: "-50%" }}
                     transition={{ repeat: Infinity, duration: 40, ease: "linear" }}
-                    className="flex gap-16 whitespace-nowrap text-3xl md:text-5xl font-tech font-bold text-foreground uppercase tracking-[0.4em] items-center pl-16 opacity-10 group-hover:opacity-100 transition-opacity duration-1000"
+                    className="flex gap-10 sm:gap-16 whitespace-nowrap text-2xl sm:text-3xl md:text-5xl font-tech font-bold text-foreground uppercase tracking-[0.25em] sm:tracking-[0.4em] items-center pl-8 sm:pl-16 opacity-20 group-hover:opacity-100 transition-opacity duration-700"
                 >
                     {[...Array(6)].map((_, i) => (
                         <React.Fragment key={i}>
@@ -450,7 +388,7 @@ export default function Home() {
                     <motion.div
                         initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: 0.25 }}
                         whileHover={{ y: -3 }}
-                        className="md:col-span-2 group relative rounded-3xl glass-elite p-7 flex flex-row items-center gap-7 cursor-default border border-border hover:border-secondary/30 transition-all duration-500 overflow-hidden"
+                        className="md:col-span-2 group relative rounded-3xl glass-elite p-6 sm:p-7 flex flex-col sm:flex-row items-start sm:items-center gap-5 sm:gap-7 cursor-default border border-border hover:border-secondary/30 transition-all duration-500 overflow-hidden"
                     >
                         <div className="absolute inset-0 bg-gradient-to-r from-secondary/6 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none" />
                         <div className="w-14 h-14 rounded-2xl bg-secondary/10 border border-secondary/20 flex items-center justify-center shrink-0">
@@ -567,9 +505,8 @@ export default function Home() {
             </section>
 
             {/* FOOTER */}
-            <footer className="w-full bg-background relative z-10 pt-32 pb-12 border-t border-border overflow-hidden">
-                <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[1px] bg-gradient-to-r from-transparent via-primary/50 to-transparent" />
-                <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[400px] h-[200px] bg-primary/10 blur-[120px] rounded-full pointer-events-none" />
+            <footer className="w-full bg-background relative z-10 pt-24 sm:pt-32 pb-12 border-t border-border overflow-x-clip">
+                <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-[800px] h-[1px] bg-gradient-to-r from-transparent via-primary/50 to-transparent pointer-events-none" />
 
                 <div className="max-w-7xl mx-auto px-6">
                     <div className="grid grid-cols-1 md:grid-cols-12 gap-16 lg:gap-24 mb-24">

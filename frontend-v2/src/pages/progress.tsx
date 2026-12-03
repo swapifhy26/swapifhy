@@ -271,20 +271,8 @@ export default function Progress() {
 
 
     return (
-        <div className="w-full min-h-screen bg-background relative overflow-hidden pt-32 pb-36 md:pb-24 selection:bg-primary/20">
+        <div className="w-full min-h-screen bg-background relative overflow-x-clip pt-28 md:pt-32 pb-36 md:pb-24 selection:bg-primary/20">
             <Head><title>Progress & Learning Hub - Swapifhy</title></Head>
-
-            {/* Dynamic Ambient Background Orbs */}
-            <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
-                <div className={`mesh-orb transition-all duration-1000 absolute top-[-10%] left-[-10%] ${
-                    activeTab === "learning" ? "bg-teal-500/15 scale-125 blur-[140px]" : 
-                    activeTab === "teaching" ? "bg-rose-500/5 scale-90 blur-[100px]" : "orb-blue opacity-10"
-                }`} />
-                <div className={`mesh-orb transition-all duration-1000 absolute bottom-[-10%] right-[-10%] ${
-                    activeTab === "learning" ? "bg-teal-500/5 scale-90 blur-[100px]" : 
-                    activeTab === "teaching" ? "bg-rose-500/15 scale-125 blur-[140px]" : "orb-pink opacity-5"
-                }`} />
-            </div>
 
             <div className="max-w-6xl mx-auto px-4 md:px-6 relative z-10 w-full">
                 

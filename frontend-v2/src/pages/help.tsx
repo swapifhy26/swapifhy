@@ -95,14 +95,8 @@ export default function HelpPage() {
     };
 
     return (
-        <div className="w-full min-h-screen bg-background relative overflow-hidden pt-32 pb-36 md:pb-24">
+        <div className="w-full min-h-screen bg-background relative overflow-x-clip pt-28 md:pt-32 pb-36 md:pb-24">
             <Head><title>Help & Support - Swapifhy</title></Head>
-
-            {/* Glowing Background Orbs */}
-            <div className="fixed inset-0 pointer-events-none z-0">
-                <div className="absolute top-[-10%] left-[-10%] w-[50vw] h-[50vw] bg-emerald-500/10 rounded-full blur-[120px] mix-blend-screen" />
-                <div className="absolute bottom-[-10%] right-[-10%] w-[50vw] h-[50vw] bg-blue-500/10 rounded-full blur-[120px] mix-blend-screen" />
-            </div>
 
             <div className="max-w-5xl mx-auto px-6 relative z-10">
                 <div className="text-center mb-12">

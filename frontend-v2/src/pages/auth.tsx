@@ -116,7 +116,7 @@ export default function Auth() {
 
     // ── RENDER B: NORMAL LOGIN WITH OPTIONAL REGISTRATION BANNER ──
     return (
-        <div className="min-h-screen w-full bg-background flex flex-col lg:flex-row font-sans">
+        <div className="min-h-screen w-full bg-background flex flex-col lg:flex-row font-sans overflow-x-clip">
 
             {/* ── LEFT PANEL ── */}
             <div className="hidden lg:flex w-[42%] relative bg-surface flex-col justify-between p-12 border-r border-border overflow-hidden">
@@ -177,12 +177,29 @@ export default function Auth() {
             </div>
 
             {/* ── RIGHT PANEL ── */}
-            <div className="w-full lg:w-[58%] flex items-center justify-center p-8 md:p-12">
-                <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="w-full max-w-[380px]"
-                >
+            <div className="w-full lg:w-[58%] min-h-screen flex flex-col justify-between px-5 sm:px-8 md:px-12 py-6 md:py-8 pt-[max(1.25rem,env(safe-area-inset-top,0px))] pb-[max(1.5rem,env(safe-area-inset-bottom,0px))]">
+                {/* Top Action Bar — Back button always visible immediately on PC & Mobile */}
+                <div className="w-full max-w-2xl mx-auto flex items-center justify-between gap-4 mb-6 lg:mb-4">
+                    <Link
+                        href="/"
+                        className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface/90 border border-border/80 text-xs font-semibold text-muted-foreground hover:text-foreground hover:border-primary/40 transition-all shadow-sm active:scale-95 group"
+                    >
+                        <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" />
+                        <span>Back to Home</span>
+                    </Link>
+
+                    <Link href="/" className="flex lg:hidden items-center gap-2">
+                        <img src="/images/swapifhy-mark.png" alt="Swapifhy Logo" className="h-6 w-auto" />
+                        <span className="font-heading font-semibold text-base text-foreground">Swapifhy</span>
+                    </Link>
+                </div>
+
+                <div className="flex-1 flex items-center justify-center w-full py-2">
+                    <motion.div
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="w-full max-w-[390px]"
+                    >
                     <div className="mb-6">
                         <h2 className="text-2xl font-heading font-semibold text-foreground">
                             Welcome back
@@ -306,7 +323,7 @@ export default function Auth() {
                                         <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)] animate-pulse"></span>
                                         <span className="text-xs font-bold text-foreground">Anwesha Ganji & Ishani Sharma</span>
                                     </div>
-                                    <a href="mailto:swapifhy.official@gmail.com" className="text-xs font-semibold text-pink-500 dark:text-pink-400 hover:text-pink-600 dark:hover:text-pink-300 flex items-center gap-2 transition-colors group bg-pink-500/10 w-fit px-3 py-1.5 rounded-full border border-pink-500/20">
+                                    <a href="mailto:swapifhy.official@gmail.com" className="text-xs font-semibold text-pink-500 dark:text-pink-400 hover:text-pink-600 dark:hover:text-pink-300 flex items-center gap-2 transition-colors group bg-pink-500/10 w-fit max-w-full px-3 py-1.5 rounded-full border border-pink-500/20 break-all">
                                         <svg className="w-4 h-4 group-hover:scale-110 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                                         </svg>
@@ -319,13 +336,11 @@ export default function Auth() {
                             </div>
                         </div>
                     </motion.div>
-
-                    <div className="mt-8 text-sm text-muted-foreground">
-                        <Link href="/" className="flex items-center gap-2">
-                            <ArrowLeft size={14} /> Back
-                        </Link>
-                    </div>
                 </motion.div>
+                </div>
+
+                {/* Bottom spacer for optical centering on desktop */}
+                <div className="hidden lg:block h-4" />
             </div>
         </div>
     );

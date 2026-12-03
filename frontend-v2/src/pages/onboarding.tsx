@@ -293,7 +293,7 @@ export default function Onboarding() {
 
     if (showPushPrompt) {
         return (
-            <div className="min-h-screen bg-[#0B0F1A] flex flex-col items-center justify-center p-6 text-center relative overflow-hidden">
+            <div className="min-h-screen w-full bg-[#0B0F1A] flex flex-col items-center justify-center p-6 text-center relative overflow-x-clip">
                 <div className="absolute inset-0 bg-gradient-to-br from-indigo-500/10 via-transparent to-purple-500/10" />
                 <motion.div 
                     initial={{ scale: 0.9, opacity: 0, y: 20 }}
@@ -332,7 +332,7 @@ export default function Onboarding() {
 
     if (showMagicMatch && magicMatch) {
         return (
-            <div className="min-h-screen bg-[#0B0F1A] flex flex-col items-center justify-center p-4 sm:p-6 relative overflow-hidden">
+            <div className="min-h-screen w-full bg-[#0B0F1A] flex flex-col items-center justify-center p-4 sm:p-6 relative overflow-x-clip">
                 <div className="absolute inset-0 bg-gradient-to-br from-indigo-500/10 via-transparent to-purple-500/10" />
                 <motion.div 
                     initial={{ scale: 0.9, opacity: 0, y: 20 }}
@@ -427,7 +427,7 @@ export default function Onboarding() {
     if (completed) {
 
         return (
-            <div className="min-h-screen bg-[#0B0F1A] flex flex-col items-center justify-center p-6 text-center relative overflow-hidden">
+            <div className="min-h-screen w-full bg-[#0B0F1A] flex flex-col items-center justify-center p-6 text-center relative overflow-x-clip">
                 <div className="absolute inset-0 bg-gradient-to-br from-indigo-500/10 via-transparent to-purple-500/10" />
                 <motion.div 
                     initial={{ scale: 0.8, opacity: 0 }}
@@ -449,7 +449,7 @@ export default function Onboarding() {
 
 
     return (
-        <div className="min-h-screen bg-background flex items-center justify-center p-4 sm:p-6 font-sans">
+        <div className="min-h-screen w-full bg-background flex items-center justify-center p-4 sm:p-6 font-sans overflow-x-clip">
             <div className="w-full max-w-lg bg-surface border border-border rounded-2xl p-5 sm:p-8 shadow-sm">
                 <div className="flex items-center gap-2 text-primary mb-3">
                     <Sparkles className="w-5 h-5" />

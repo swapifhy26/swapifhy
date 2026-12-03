@@ -29,15 +29,10 @@ export default function PressKit() {
   ];
 
   return (
-    <div className="min-h-screen w-full bg-background font-sans relative overflow-hidden text-foreground">
+    <div className="min-h-screen w-full bg-background font-sans relative overflow-x-clip text-foreground">
       <Head>
         <title>Press Kit - Swapifhy</title>
       </Head>
-
-      {/* Ambient Animated Background Glows */}
-      <div className="absolute top-[-10%] left-[-10%] w-[600px] h-[600px] bg-primary/20 blur-[120px] rounded-full opacity-50 animate-pulse pointer-events-none" />
-      <div className="absolute bottom-[-10%] right-[-10%] w-[600px] h-[600px] bg-secondary/20 blur-[120px] rounded-full opacity-50 animate-pulse pointer-events-none" />
-      <div className="absolute top-[40%] left-[30%] w-[400px] h-[400px] bg-purple-500/10 blur-[100px] rounded-full opacity-40 pointer-events-none" />
 
       {/* Navigation */}
       <nav className="relative z-10 p-6 max-w-7xl mx-auto flex items-center justify-between">

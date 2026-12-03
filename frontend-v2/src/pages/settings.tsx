@@ -262,12 +262,7 @@ export default function Settings() {
     };
 
     return (
-        <div className="w-full min-h-screen bg-background relative overflow-hidden pt-32 pb-36 md:pb-40">
-            {/* Background orbs */}
-            <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
-                <div className="mesh-orb orb-blue opacity-10 top-[-10%] left-[-10%]" />
-                <div className="mesh-orb orb-pink opacity-5 bottom-[-10%] right-[-10%]" />
-            </div>
+        <div className="w-full min-h-screen bg-background relative overflow-x-clip pt-28 md:pt-32 pb-36 md:pb-40">
 
             {/* ── Delete Confirmation Modal ── */}
             <AnimatePresence>

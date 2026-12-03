@@ -124,8 +124,9 @@
     }
 
     .mesh-orb-elite {
-        @apply absolute rounded-full blur-[140px] opacity-[0.15] pointer-events-none;
-        animation: orb-pulse 20s infinite ease-in-out;
+        @apply absolute rounded-full opacity-[0.12] pointer-events-none;
+        filter: blur(72px);
+        transform: translateZ(0);
     }
 }
 
@@ -175,7 +176,22 @@ html.dark .bg-grid {
 }
 
 html, body {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+    overscroll-behavior-x: none;
     -webkit-overflow-scrolling: touch;
+}
+
+/* Prevent iOS Safari input auto-zoom which shifts horizontal screen borders */
+@media screen and (max-width: 767px) {
+    input, textarea, select {
+        font-size: 16px !important;
+    }
+    .glass-elite {
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+    }
 }
 
 /* Ambient color background - Zero-cost GPU radial gradients (replaces expensive SVG/CSS blurs) */

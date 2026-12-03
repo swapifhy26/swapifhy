@@ -158,12 +158,7 @@ export default function Dashboard() {
     if (loading) return <Loader />;
 
     return (
-        <div className="w-full min-h-screen bg-background relative overflow-hidden">
-            {/* Restored Obsidian Elite Background Details */}
-            <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
-                <div className="mesh-orb orb-blue opacity-10 top-[-10%] left-[-10%]" />
-                <div className="mesh-orb orb-pink opacity-5 bottom-[-10%] right-[-10%]" />
-            </div>
+        <div className="w-full min-h-screen bg-background relative overflow-x-clip">
 
             <motion.div initial={{ opacity: 0, scale: 0.99 }} animate={{ opacity: 1, scale: 1 }} className="w-full max-w-7xl mx-auto px-6 pb-36 md:pb-40 relative z-10 pt-24">
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-12 mb-32 relative z-10">

@@ -291,7 +291,7 @@ export default function Explore() {
     );
 
     return (
-        <div className="w-full min-h-screen bg-background relative overflow-hidden pb-36 md:pb-24">
+        <div className="w-full min-h-screen bg-background relative overflow-x-clip pb-36 md:pb-24">
             <motion.div
                 initial={{ opacity: 0, scale: 0.99 }}
                 animate={{ opacity: 1, scale: 1 }}
@@ -349,10 +349,10 @@ export default function Explore() {
                             )}
                         </div>
 
-                        <div className="relative flex-shrink-0">
+                        <div className="relative w-full md:w-auto flex-shrink-0">
                             <SlidersHorizontal className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
                             <select value={sortBy} onChange={e => setSortBy(e.target.value)}
-                                className="appearance-none bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 text-foreground py-3 pl-10 pr-8 rounded-xl focus:outline-none focus:border-primary/50 text-sm font-tech uppercase tracking-wider cursor-pointer transition-all">
+                                className="w-full md:w-auto appearance-none bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 text-foreground py-3 pl-10 pr-8 rounded-xl focus:outline-none focus:border-primary/50 text-sm font-tech uppercase tracking-wider cursor-pointer transition-all">
                                 <option value="newest">Newest First</option>
                                 <option value="reputation">Highest Rep</option>
                                 <option value="most_skills">Most Skills</option>
@@ -360,10 +360,10 @@ export default function Explore() {
                             <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-muted-foreground text-[10px]">▼</div>
                         </div>
 
-                        <div className="relative flex-shrink-0">
+                        <div className="relative w-full md:w-auto flex-shrink-0">
                             <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
                             <select value={filterDomain} onChange={e => setFilterDomain(e.target.value)}
-                                className="appearance-none bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 text-foreground py-3 pl-10 pr-8 rounded-xl focus:outline-none focus:border-primary/50 text-sm font-tech uppercase tracking-wider cursor-pointer transition-all">
+                                className="w-full md:w-auto appearance-none bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 text-foreground py-3 pl-10 pr-8 rounded-xl focus:outline-none focus:border-primary/50 text-sm font-tech uppercase tracking-wider cursor-pointer transition-all">
                                 {DOMAIN_OPTIONS.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
                             </select>
                             <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-muted-foreground text-[10px]">▼</div>

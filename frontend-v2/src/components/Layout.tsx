@@ -50,10 +50,10 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
     }, [isDark]);
 
     return (
-        <div className="min-h-screen relative bg-background text-foreground selection:bg-primary/40 selection:text-white font-sans antialiased overflow-x-hidden transition-colors duration-500">
+        <div className="min-h-screen w-full relative bg-background text-foreground selection:bg-primary/40 selection:text-white font-sans antialiased overflow-x-clip transition-colors duration-500">
             <Head>
                 <title>Swapifhy | Learn with people. Not from them.</title>
-                <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+                <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
             </Head>
 
             {/* Ambient Brand Color Grading Background - Zero-Lag CSS-accelerated */}
@@ -68,9 +68,9 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
             {/* Global navbar — hidden on standalone pages like /auth */}
             {!isStandalone && <Navbar isDark={isDark} setIsDark={setIsDark} toggleChatList={() => setIsChatListOpen(!isChatListOpen)} />}
 
-            <main className="relative z-10 w-full pb-32 md:pb-0">
+            <main className="relative z-10 w-full min-w-0 pb-32 md:pb-0">
                 {!mounted && <Loader />}
-                <div className="relative w-full">
+                <div className="relative w-full min-w-0">
                     {children}
                 </div>
             </main>

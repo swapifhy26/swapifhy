@@ -113,7 +113,7 @@ export default function SwapNetwork() {
     };
 
     return (
-        <div className="w-full min-h-screen bg-background relative overflow-hidden pt-32 pb-36 md:pb-24">
+        <div className="w-full min-h-screen bg-background relative overflow-x-clip pt-28 md:pt-32 pb-36 md:pb-24">
             <div className="max-w-5xl mx-auto px-6 relative z-10 w-full">
                 {/* Header Stratum */}
                 <div className="mb-12">

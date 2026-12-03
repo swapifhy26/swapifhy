@@ -65,7 +65,7 @@ export const getProfile = async (req: AuthRequest, res: Response): Promise<void>
             return;
         }
 
-        res.setHeader('Cache-Control', 'private, max-age=10, stale-while-revalidate=30');
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
         res.status(200).json({
             user: {
                 id: user.id,

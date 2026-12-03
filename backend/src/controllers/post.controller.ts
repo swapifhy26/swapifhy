@@ -122,7 +122,7 @@ export const getFeed = async (req: AuthRequest, res: Response): Promise<void> =>
             }).catch(() => {});
         }
 
-        res.setHeader('Cache-Control', 'private, max-age=5, stale-while-revalidate=15');
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
         res.status(200).json(feedWithMeta);
     } catch (error) {
         console.error("Get Feed Error:", error);

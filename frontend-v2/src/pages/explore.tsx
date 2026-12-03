@@ -154,28 +154,34 @@ export default function Explore() {
 
         const headers = { Authorization: `Bearer ${token}` };
 
-        Promise.all([
-            fetch(`${API_URL}/api/user/profile`, { headers }).then(r => r.json()).catch(() => ({} as any)),
-            fetch(`${API_URL}/api/match/all`, { headers }).then((r): Promise<any> => {
-                if (r.status === 401) {
-                    router.push("/auth");
-                    return Promise.resolve({});
+        const refreshExplore = () => {
+            Promise.all([
+                fetch(`${API_URL}/api/user/profile`, { headers, cache: "no-store" }).then(r => r.json()).catch(() => ({} as any)),
+                fetch(`${API_URL}/api/match/all`, { headers, cache: "no-store" }).then((r): Promise<any> => {
+                    if (r.status === 401) {
+                        router.push("/auth");
+                        return Promise.resolve({});
+                    }
+                    return r.json();
+                }).catch(() => ({} as any)),
+                fetch(`${API_URL}/api/chat/conversations`, { headers, cache: "no-store" }).then(r => r.json()).catch(() => ({} as any)),
+                fetch(`${API_URL}/api/posts/trending`, { headers, cache: "no-store" }).then(r => r.json()).catch(() => ({} as any))
+            ]).then(([profData, allData, convData, trendData]: [any, any, any, any]) => {
+                if (profData.user) {
+                    setMyTeaching(profData.user.teachSkills?.map((s: any) => s.name.toLowerCase()) || []);
+                    setMyLearning(profData.user.learnSkills?.map((s: any) => s.name.toLowerCase()) || []);
                 }
-                return r.json();
-            }).catch(() => ({} as any)),
-            fetch(`${API_URL}/api/chat/conversations`, { headers }).then(r => r.json()).catch(() => ({} as any)),
-            fetch(`${API_URL}/api/posts/trending`, { headers }).then(r => r.json()).catch(() => ({} as any))
-        ]).then(([profData, allData, convData, trendData]: [any, any, any, any]) => {
-            if (profData.user) {
-                setMyTeaching(profData.user.teachSkills?.map((s: any) => s.name.toLowerCase()) || []);
-                setMyLearning(profData.user.learnSkills?.map((s: any) => s.name.toLowerCase()) || []);
-            }
-            if (allData.matches) setMatches(allData.matches);
-            if (allData.networkStats) setNetworkStats(allData.networkStats);
-            if (convData.conversations) setMySwaps(convData.conversations);
-            if (trendData.trendingSkills) setTrendingSkills(trendData.trendingSkills);
-            setLoading(false);
-        });
+                if (allData.matches) setMatches(allData.matches);
+                if (allData.networkStats) setNetworkStats(allData.networkStats);
+                if (convData.conversations) setMySwaps(convData.conversations);
+                if (trendData.trendingSkills) setTrendingSkills(trendData.trendingSkills);
+                setLoading(false);
+            });
+        };
+
+        refreshExplore();
+        window.addEventListener("swapifhy-sync-changed", refreshExplore);
+        return () => window.removeEventListener("swapifhy-sync-changed", refreshExplore);
     }, [router]);
 
     const calculateMatchScore = React.useCallback((m: any) => {
@@ -203,6 +209,19 @@ export default function Explore() {
 
     const handleFollow = async (followingId: string, isCurrentlyFollowing: boolean) => {
         haptic.light();
+        const nextFollow = !isCurrentlyFollowing;
+        // 0ms instant optimistic toggle
+        setMatches(prev =>
+            prev.map(m =>
+                m.id === followingId
+                    ? {
+                          ...m,
+                          isFollowing: nextFollow,
+                          followersCount: Math.max(0, (m.followersCount || 0) + (nextFollow ? 1 : -1))
+                      }
+                    : m
+            )
+        );
         try {
             const token = localStorage.getItem("swapifhy_token");
             const method = isCurrentlyFollowing ? "DELETE" : "POST";
@@ -212,21 +231,24 @@ export default function Explore() {
                 headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
                 body: JSON.stringify({ followingId })
             });
-            if (res.ok) {
-                setMatches(prev =>
-                    prev.map(m =>
-                        m.id === followingId
-                            ? {
-                                  ...m,
-                                  isFollowing: !isCurrentlyFollowing,
-                                  followersCount: Math.max(0, (m.followersCount || 0) + (isCurrentlyFollowing ? -1 : 1))
-                              }
-                            : m
-                    )
-                );
+            if (!res.ok) {
+                throw new Error("Follow sync failed");
             }
+            window.dispatchEvent(new CustomEvent("swapifhy-sync-changed"));
         } catch (err) {
             console.error(err);
+            // Rollback only on failure
+            setMatches(prev =>
+                prev.map(m =>
+                    m.id === followingId
+                        ? {
+                              ...m,
+                              isFollowing: isCurrentlyFollowing,
+                              followersCount: Math.max(0, (m.followersCount || 0) + (isCurrentlyFollowing ? 1 : -1))
+                          }
+                        : m
+                )
+            );
         }
     };
 
@@ -236,34 +258,50 @@ export default function Explore() {
             alert("Please select at least one skill to learn.");
             return;
         }
-        setSyncing(true);
-        haptic.medium();
+        const targetUser = syncTarget;
+        const pickedSkills = [...selectedSkills];
+        const tempSwapId = `temp-swap-${targetUser.id}-${Date.now()}`;
+
+        // 0ms optimistic swap request UI
+        setSyncTarget(null);
+        setSelectedSkills([]);
+        setSyncing(false);
+        setMySwaps(prev => [
+            ...prev.filter(s => s.partnerId !== targetUser.id),
+            {
+                swapId: tempSwapId,
+                partnerId: targetUser.id,
+                partnerName: targetUser.name,
+                status: "PENDING",
+                isProposer: true,
+                updatedAt: new Date().toISOString()
+            }
+        ]);
+        haptic.success();
+        setXpToast({ show: true, amount: 50, text: `Swap requested with ${targetUser.name}!` });
+        setTimeout(() => setXpToast(s => ({ ...s, show: false })), 3200);
+
         try {
             const token = localStorage.getItem("swapifhy_token");
             const res = await fetch(`${API_URL}/api/chat/sync`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-                body: JSON.stringify({ receiverId: syncTarget.id, skillsToLearn: selectedSkills })
+                body: JSON.stringify({ receiverId: targetUser.id, skillsToLearn: pickedSkills })
             });
             const data = await res.json();
             if (data.swapId) {
-                fetch(`${API_URL}/api/chat/conversations`, { headers: { Authorization: `Bearer ${token}` } })
-                    .then(r => r.json())
-                    .then(d => {
-                        if (d.conversations) setMySwaps(d.conversations);
-                    });
-                haptic.success();
-                setXpToast({ show: true, amount: 50, text: `Swap requested with ${syncTarget.name}!` });
-                setTimeout(() => setXpToast(s => ({ ...s, show: false })), 3200);
-            } else if (data.error) {
-                alert(data.error);
+                setMySwaps(prev =>
+                    prev.map(s => (s.swapId === tempSwapId ? { ...s, swapId: data.swapId } : s))
+                );
+                window.dispatchEvent(new CustomEvent("swapifhy-sync-changed"));
+            } else {
+                setMySwaps(prev => prev.filter(s => s.swapId !== tempSwapId));
+                if (data.error) alert(data.error);
             }
         } catch (err) {
             console.error(err);
+            setMySwaps(prev => prev.filter(s => s.swapId !== tempSwapId));
         }
-        setSyncTarget(null);
-        setSelectedSkills([]);
-        setSyncing(false);
     };
 
     const initiateSyncPrompt = (user: any) => {
@@ -273,7 +311,13 @@ export default function Explore() {
     };
 
     const handleRevokeSwap = async (swapId: string) => {
-        if (!confirm("Are you sure you want to revoke this swap request?")) return;
+        haptic.medium();
+        const previousSwaps = [...mySwaps];
+        // 0ms optimistic removal
+        setMySwaps(prev => prev.filter(s => s.swapId !== swapId));
+
+        if (swapId.startsWith("temp-")) return;
+
         try {
             const token = localStorage.getItem("swapifhy_token");
             const res = await fetch(`${API_URL}/api/chat/swap/${swapId}`, {
@@ -281,21 +325,22 @@ export default function Explore() {
                 headers: { Authorization: `Bearer ${token}` }
             });
             if (res.ok) {
-                fetch(`${API_URL}/api/chat/conversations`, { headers: { Authorization: `Bearer ${token}` } })
-                    .then(r => r.json())
-                    .then(d => {
-                        if (d.conversations) setMySwaps(d.conversations);
-                    });
+                window.dispatchEvent(new CustomEvent("swapifhy-sync-changed"));
             } else {
-                const d = await res.json();
-                alert(d.error || "Failed to revoke");
+                setMySwaps(previousSwaps);
+                const d = await res.json().catch(() => ({}));
+                alert(d.error || "Failed to remove swap");
             }
         } catch (err) {
             console.error(err);
+            setMySwaps(previousSwaps);
         }
     };
 
     const handleAcceptSwap = async (swapId: string) => {
+        haptic.medium();
+        const previousSwaps = [...mySwaps];
+        setMySwaps(prev => prev.map(s => (s.swapId === swapId ? { ...s, status: "ACCEPTED" } : s)));
         try {
             const token = localStorage.getItem("swapifhy_token");
             const res = await fetch(`${API_URL}/api/mentorships/${swapId}/accept`, {
@@ -303,17 +348,16 @@ export default function Explore() {
                 headers: { Authorization: `Bearer ${token}` }
             });
             if (res.ok) {
-                fetch(`${API_URL}/api/chat/conversations`, { headers: { Authorization: `Bearer ${token}` } })
-                    .then(r => r.json())
-                    .then(d => {
-                        if (d.conversations) setMySwaps(d.conversations);
-                    });
                 haptic.success();
                 setXpToast({ show: true, amount: 50, text: "Swap Accepted!" });
-                setTimeout(() => setXpToast(s => ({ ...s, show: false })), 3200);
+                setTimeout(() => setXpToast(s => ({ ...s, show: false })), 3000);
+                window.dispatchEvent(new CustomEvent("swapifhy-sync-changed"));
+            } else {
+                setMySwaps(previousSwaps);
             }
         } catch (err) {
             console.error(err);
+            setMySwaps(previousSwaps);
         }
     };
 
@@ -669,12 +713,17 @@ export default function Explore() {
                                             </p>
 
                                             <div className="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-white/5">
-                                                <Link
-                                                    href={`/profile?id=${m.id}`}
-                                                    className="flex-1 py-2 rounded-xl bg-slate-100 dark:bg-white/5 text-slate-800 dark:text-white text-xs font-bold text-center hover:bg-slate-200 dark:hover:bg-white/10 transition-colors"
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleFollow(m.id, m.isFollowing)}
+                                                    className={`flex-1 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                                                        m.isFollowing
+                                                            ? "bg-slate-100 dark:bg-white/10 text-slate-800 dark:text-white border-slate-200 dark:border-white/15"
+                                                            : "bg-slate-50 dark:bg-white/5 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/10 hover:border-cyan-400"
+                                                    }`}
                                                 >
-                                                    View Profile
-                                                </Link>
+                                                    {m.isFollowing ? "Following ✓" : "Follow"}
+                                                </button>
                                                 {swap && (swap.status === "ACCEPTED" || swap.status === "COMPLETED") ? (
                                                     <button
                                                         type="button"
@@ -683,6 +732,25 @@ export default function Explore() {
                                                     >
                                                         Message
                                                     </button>
+                                                ) : swap && swap.status === "PENDING" ? (
+                                                    swap.isProposer ? (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleRevokeSwap(swap.swapId)}
+                                                            title="Click to cancel swap request"
+                                                            className="flex-1 py-2 rounded-xl bg-slate-800 text-slate-200 border border-slate-700 text-xs font-bold hover:bg-rose-600 hover:border-rose-500 transition-colors cursor-pointer inline-flex items-center justify-center gap-1"
+                                                        >
+                                                            <CheckCircle2 className="w-3.5 h-3.5 text-teal-400" /> Requested
+                                                        </button>
+                                                    ) : (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleAcceptSwap(swap.swapId)}
+                                                            className="flex-1 py-2 rounded-xl bg-gradient-to-r from-rose-500 to-orange-500 text-white text-xs font-bold cursor-pointer"
+                                                        >
+                                                            Accept
+                                                        </button>
+                                                    )
                                                 ) : (
                                                     <button
                                                         type="button"

@@ -310,10 +310,10 @@ export default function Progress() {
         try {
             const headers = { Authorization: `Bearer ${t}` };
             const [profRes, reqRes, mentRes, analyticsRes] = await Promise.all([
-                fetch(`${API_URL}/api/user/profile`, { headers }),
-                fetch(`${API_URL}/api/mentorships/requests`, { headers }),
-                fetch(`${API_URL}/api/mentorships`, { headers }),
-                fetch(`${API_URL}/api/user/analytics`, { headers })
+                fetch(`${API_URL}/api/user/profile`, { headers, cache: "no-store" }),
+                fetch(`${API_URL}/api/mentorships/requests`, { headers, cache: "no-store" }),
+                fetch(`${API_URL}/api/mentorships`, { headers, cache: "no-store" }),
+                fetch(`${API_URL}/api/user/analytics`, { headers, cache: "no-store" })
             ]);
 
             if (profRes.status === 401) {
@@ -397,8 +397,12 @@ export default function Progress() {
     };
 
     const handleRevokeSwap = async (swapId: string) => {
-        if (!confirm("Are you sure you want to revoke this swap request?")) return;
         haptic.medium();
+        const prevOutgoing = [...outgoingSwaps];
+        // 0ms instant optimistic removal
+        setOutgoingSwaps(prev => prev.filter(r => r.id !== swapId));
+        showFeedback("Swap request removed");
+
         try {
             const t = localStorage.getItem("swapifhy_token");
             const res = await fetch(`${API_URL}/api/chat/swap/${swapId}`, {
@@ -406,28 +410,34 @@ export default function Progress() {
                 headers: { Authorization: `Bearer ${t}` }
             });
             if (res.ok) {
-                showFeedback("Swap request revoked");
-                fetchData();
+                window.dispatchEvent(new CustomEvent("swapifhy-sync-changed"));
             } else {
-                const d = await res.json();
-                showFeedback(d.error || "Failed to revoke");
+                setOutgoingSwaps(prevOutgoing);
+                const d = await res.json().catch(() => ({}));
+                showFeedback(d.error || "Failed to remove swap");
             }
         } catch (err) {
             console.error(err);
+            setOutgoingSwaps(prevOutgoing);
         }
     };
 
     const acceptSwap = async (id: string) => {
         haptic.medium();
+        const prevIncoming = [...incomingSwaps];
+        setIncomingSwaps(prev => prev.filter(r => r.id !== id));
+        triggerXpCelebration(50, "Swap Request Accepted!", true);
+
         const res = await fetch(`${API_URL}/api/mentorships/${id}/accept`, {
             method: "POST",
             headers: { Authorization: `Bearer ${token}` }
         });
         if (res.ok) {
+            window.dispatchEvent(new CustomEvent("swapifhy-sync-changed"));
             fetchData();
-            triggerXpCelebration(50, "Swap Request Accepted!", true);
         } else {
-            const d = await res.json();
+            setIncomingSwaps(prevIncoming);
+            const d = await res.json().catch(() => ({}));
             showFeedback(d.error || "Failed to accept swap");
         }
     };

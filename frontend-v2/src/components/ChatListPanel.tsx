@@ -3,7 +3,7 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
     X, MessageSquare, User, Zap, Search, Wifi, WifiOff,
-    Users, Plus, ArrowLeft, Sparkles
+    Users, Plus, ArrowLeft, Sparkles, Trash2
 } from "lucide-react";
 import { API_URL } from "../lib/api";
 import { haptic } from "../lib/haptics";
@@ -84,7 +84,8 @@ export const ChatListPanel = ({ onClose, onSelectChat }: ChatListPanelProps) => 
             const token = localStorage.getItem("swapifhy_token");
             if (!token) return;
             const res = await fetch(`${API_URL}/api/chat/conversations`, {
-                headers: { Authorization: `Bearer ${token}` }
+                headers: { Authorization: `Bearer ${token}` },
+                cache: "no-store"
             });
             const data = await res.json();
             if (data.conversations) {
@@ -97,13 +98,35 @@ export const ChatListPanel = ({ onClose, onSelectChat }: ChatListPanelProps) => 
         }
     }, []);
 
+    const handleRemovePendingSwap = async (e: React.MouseEvent, swapId: string) => {
+        e.stopPropagation();
+        haptic.medium();
+        const prev = [...conversations];
+        setConversations(cur => cur.filter(c => c.swapId !== swapId));
+        try {
+            const token = localStorage.getItem("swapifhy_token");
+            const res = await fetch(`${API_URL}/api/chat/swap/${swapId}`, {
+                method: "DELETE",
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            if (res.ok) {
+                window.dispatchEvent(new CustomEvent("swapifhy-sync-changed"));
+            } else {
+                setConversations(prev);
+            }
+        } catch {
+            setConversations(prev);
+        }
+    };
+
     const fetchSuggestedPeers = useCallback(async () => {
         setPeersLoading(true);
         try {
             const token = localStorage.getItem("swapifhy_token");
             if (!token) return;
             const res = await fetch(`${API_URL}/api/match/all`, {
-                headers: { Authorization: `Bearer ${token}` }
+                headers: { Authorization: `Bearer ${token}` },
+                cache: "no-store"
             });
             const data = await res.json();
             if (Array.isArray(data.matches)) {
@@ -122,9 +145,11 @@ export const ChatListPanel = ({ onClose, onSelectChat }: ChatListPanelProps) => 
         const interval = setInterval(fetchConversations, 5000);
         const onFocus = () => fetchConversations();
         window.addEventListener("focus", onFocus);
+        window.addEventListener("swapifhy-sync-changed", onFocus);
         return () => {
             clearInterval(interval);
             window.removeEventListener("focus", onFocus);
+            window.removeEventListener("swapifhy-sync-changed", onFocus);
         };
     }, [fetchConversations, fetchSuggestedPeers]);
 
@@ -497,9 +522,10 @@ export const ChatListPanel = ({ onClose, onSelectChat }: ChatListPanelProps) => 
                                 {filteredConversations.map(conv => {
                                     const av = resolveMediaUrl(conv.partnerAvatar);
                                     return (
-                                        <motion.button
+                                        <motion.div
                                             key={conv.swapId}
-                                            type="button"
+                                            role="button"
+                                            tabIndex={0}
                                             layout
                                             initial={{ opacity: 0, y: 6 }}
                                             animate={{ opacity: 1, y: 0 }}
@@ -507,6 +533,12 @@ export const ChatListPanel = ({ onClose, onSelectChat }: ChatListPanelProps) => 
                                             onClick={() => {
                                                 haptic.light();
                                                 onSelectChat(conv.swapId);
+                                            }}
+                                            onKeyDown={e => {
+                                                if (e.key === "Enter" || e.key === " ") {
+                                                    e.preventDefault();
+                                                    onSelectChat(conv.swapId);
+                                                }
                                             }}
                                             className="w-full p-3 rounded-2xl flex items-center gap-3.5 hover:bg-slate-100/80 dark:hover:bg-white/[0.05] border border-transparent hover:border-slate-200/70 dark:hover:border-white/10 transition-all group text-left cursor-pointer"
                                         >
@@ -543,13 +575,25 @@ export const ChatListPanel = ({ onClose, onSelectChat }: ChatListPanelProps) => 
                                                             </span>
                                                         )}
                                                     </div>
-                                                    <span
-                                                        className={`text-[11px] font-semibold shrink-0 ${
-                                                            conv.unreadCount ? "text-emerald-600 dark:text-emerald-400 font-bold" : "text-slate-400"
-                                                        }`}
-                                                    >
-                                                        {formatRelativeTime(conv.updatedAt)}
-                                                    </span>
+                                                    <div className="flex items-center gap-1.5 shrink-0">
+                                                        <span
+                                                            className={`text-[11px] font-semibold ${
+                                                                conv.unreadCount ? "text-emerald-600 dark:text-emerald-400 font-bold" : "text-slate-400"
+                                                            }`}
+                                                        >
+                                                            {formatRelativeTime(conv.updatedAt)}
+                                                        </span>
+                                                        {conv.status === "PENDING" && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={e => handleRemovePendingSwap(e, conv.swapId)}
+                                                                title="Remove pending swap"
+                                                                className="p-1 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors cursor-pointer"
+                                                            >
+                                                                <Trash2 className="w-3.5 h-3.5" />
+                                                            </button>
+                                                        )}
+                                                    </div>
                                                 </div>
 
                                                 <div className="flex items-center justify-between gap-2">
@@ -563,7 +607,7 @@ export const ChatListPanel = ({ onClose, onSelectChat }: ChatListPanelProps) => 
                                                     ) : null}
                                                 </div>
                                             </div>
-                                        </motion.button>
+                                        </motion.div>
                                     );
                                 })}
                             </AnimatePresence>

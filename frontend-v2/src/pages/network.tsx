@@ -103,9 +103,9 @@ export default function SwapNetwork() {
         try {
             const headers = { Authorization: `Bearer ${token}` };
             const [overviewRes, followingRes, followersRes] = await Promise.all([
-                fetch(`${API_URL}/api/follow/network-overview`, { headers }),
-                fetch(`${API_URL}/api/follow/following`, { headers }),
-                fetch(`${API_URL}/api/follow/cloud`, { headers })
+                fetch(`${API_URL}/api/follow/network-overview`, { headers, cache: "no-store" }),
+                fetch(`${API_URL}/api/follow/following`, { headers, cache: "no-store" }),
+                fetch(`${API_URL}/api/follow/cloud`, { headers, cache: "no-store" })
             ]);
 
             if (overviewRes.status === 401) {
@@ -171,6 +171,24 @@ export default function SwapNetwork() {
 
     const handleFollow = async (member: any) => {
         haptic.medium();
+        const prevFollowers = followerNodes ? [...followerNodes] : null;
+        const prevFollowing = followingNodes ? [...followingNodes] : null;
+        const prevRecs = [...recommendations];
+        const prevStats = { ...stats };
+
+        // 0ms optimistic UI updates
+        const isAlreadyMutual = Boolean(member.followsMe || (followerNodes && followerNodes.some(n => n.id === member.id)));
+        setFollowerNodes(prev => (prev ? prev.map(n => (n.id === member.id ? { ...n, isFollowingBack: true } : n)) : prev));
+        setFollowingNodes(prev => (prev && !prev.some(n => n.id === member.id) ? [{ ...member, isMutual: isAlreadyMutual }, ...prev] : prev));
+        setRecommendations(prev => prev.filter(r => r.id !== member.id));
+        setStats(s => ({
+            ...s,
+            followingCount: s.followingCount + 1,
+            mutualCount: isAlreadyMutual ? s.mutualCount + 1 : s.mutualCount
+        }));
+        haptic.success();
+        showToast(`Following ${member.name}!`);
+
         try {
             const token = localStorage.getItem("swapifhy_token");
             const res = await fetch(`${API_URL}/api/follow/sync`, {
@@ -178,25 +196,35 @@ export default function SwapNetwork() {
                 headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
                 body: JSON.stringify({ followingId: member.id })
             });
-            if (res.ok) {
-                setFollowerNodes(prev => (prev ? prev.map(n => (n.id === member.id ? { ...n, isFollowingBack: true } : n)) : prev));
-                setFollowingNodes(prev => (prev && !prev.some(n => n.id === member.id) ? [{ ...member, isMutual: Boolean(member.followsMe) }, ...prev] : prev));
-                setRecommendations(prev => prev.filter(r => r.id !== member.id));
-                setStats(s => ({
-                    ...s,
-                    followingCount: s.followingCount + 1,
-                    mutualCount: member.followsMe || view === "FOLLOWERS" ? s.mutualCount + 1 : s.mutualCount
-                }));
-                haptic.success();
-                showToast(`Connected with ${member.name}!`);
-            }
+            if (!res.ok) throw new Error("Follow failed");
+            window.dispatchEvent(new CustomEvent("swapifhy-sync-changed"));
         } catch (err) {
             console.error("Follow failed", err);
+            setFollowerNodes(prevFollowers);
+            setFollowingNodes(prevFollowing);
+            setRecommendations(prevRecs);
+            setStats(prevStats);
+            showToast("Could not connect — please try again");
         }
     };
 
     const handleUnfollow = async (targetId: string, name?: string) => {
         haptic.light();
+        const prevFollowers = followerNodes ? [...followerNodes] : null;
+        const prevFollowing = followingNodes ? [...followingNodes] : null;
+        const prevStats = { ...stats };
+        const wasMutual = followingNodes?.find(n => n.id === targetId)?.isMutual;
+
+        // 0ms optimistic removal
+        setFollowingNodes(prev => (prev ? prev.filter(n => n.id !== targetId) : []));
+        setFollowerNodes(prev => (prev ? prev.map(n => (n.id === targetId ? { ...n, isFollowingBack: false } : n)) : prev));
+        setStats(s => ({
+            ...s,
+            followingCount: Math.max(0, s.followingCount - 1),
+            mutualCount: wasMutual ? Math.max(0, s.mutualCount - 1) : s.mutualCount
+        }));
+        showToast(name ? `Unfollowed ${name}` : "Connection removed");
+
         try {
             const token = localStorage.getItem("swapifhy_token");
             const res = await fetch(`${API_URL}/api/follow/sever`, {
@@ -204,38 +232,62 @@ export default function SwapNetwork() {
                 headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
                 body: JSON.stringify({ followingId: targetId })
             });
-            if (res.ok) {
-                const wasMutual = followingNodes?.find(n => n.id === targetId)?.isMutual;
-                setFollowingNodes(prev => (prev ? prev.filter(n => n.id !== targetId) : []));
-                setFollowerNodes(prev => (prev ? prev.map(n => (n.id === targetId ? { ...n, isFollowingBack: false } : n)) : prev));
-                setStats(s => ({
-                    ...s,
-                    followingCount: Math.max(0, s.followingCount - 1),
-                    mutualCount: wasMutual ? Math.max(0, s.mutualCount - 1) : s.mutualCount
-                }));
-                showToast(name ? `Removed ${name}` : "Connection removed");
-            }
+            if (!res.ok) throw new Error("Unfollow failed");
+            window.dispatchEvent(new CustomEvent("swapifhy-sync-changed"));
         } catch (error) {
             console.error("Failed to sever node", error);
+            setFollowerNodes(prevFollowers);
+            setFollowingNodes(prevFollowing);
+            setStats(prevStats);
+            showToast("Failed to remove connection");
         }
     };
 
     const handleAcceptSwapInvite = async (swapId: string, proposerName: string) => {
         haptic.medium();
+        const prevInvites = [...pendingInvites];
+        const prevStats = { ...stats };
+        setPendingInvites(prev => prev.filter(i => i.swapId !== swapId));
+        setStats(s => ({ ...s, pendingInvitesCount: Math.max(0, s.pendingInvitesCount - 1) }));
+        haptic.success();
+        showToast(`Accepted swap with ${proposerName}! (+50 XP)`);
+
         try {
             const token = localStorage.getItem("swapifhy_token");
             const res = await fetch(`${API_URL}/api/mentorships/${swapId}/accept`, {
                 method: "POST",
                 headers: { Authorization: `Bearer ${token}` }
             });
-            if (res.ok) {
-                setPendingInvites(prev => prev.filter(i => i.swapId !== swapId));
-                setStats(s => ({ ...s, pendingInvitesCount: Math.max(0, s.pendingInvitesCount - 1) }));
-                haptic.success();
-                showToast(`Accepted swap with ${proposerName}! (+50 XP)`);
-            }
+            if (!res.ok) throw new Error("Accept failed");
+            window.dispatchEvent(new CustomEvent("swapifhy-sync-changed"));
         } catch (err) {
             console.error("Accept invite failed", err);
+            setPendingInvites(prevInvites);
+            setStats(prevStats);
+            showToast("Could not accept invite");
+        }
+    };
+
+    const handleDismissSwapInvite = async (swapId: string, proposerName: string) => {
+        haptic.light();
+        const prevInvites = [...pendingInvites];
+        const prevStats = { ...stats };
+        setPendingInvites(prev => prev.filter(i => i.swapId !== swapId));
+        setStats(s => ({ ...s, pendingInvitesCount: Math.max(0, s.pendingInvitesCount - 1) }));
+        showToast(`Removed invitation from ${proposerName}`);
+
+        try {
+            const token = localStorage.getItem("swapifhy_token");
+            const res = await fetch(`${API_URL}/api/chat/swap/${swapId}`, {
+                method: "DELETE",
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            if (!res.ok) throw new Error("Dismiss failed");
+            window.dispatchEvent(new CustomEvent("swapifhy-sync-changed"));
+        } catch (err) {
+            console.error("Dismiss invite failed", err);
+            setPendingInvites(prevInvites);
+            setStats(prevStats);
         }
     };
 
@@ -467,6 +519,13 @@ export default function SwapNetwork() {
                                                 <div className="flex items-center gap-2 shrink-0">
                                                     <button
                                                         type="button"
+                                                        onClick={() => handleDismissSwapInvite(inv.swapId, p.name)}
+                                                        className="px-3 py-2 rounded-xl bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-500 hover:text-rose-500 text-xs font-bold cursor-pointer"
+                                                    >
+                                                        Ignore
+                                                    </button>
+                                                    <button
+                                                        type="button"
                                                         onClick={() => handleInitiateSync(p.id)}
                                                         className="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 text-xs font-bold hover:bg-slate-200 dark:hover:bg-white/15 cursor-pointer"
                                                     >
@@ -477,7 +536,7 @@ export default function SwapNetwork() {
                                                         onClick={() => handleAcceptSwapInvite(inv.swapId, p.name)}
                                                         className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-xs font-bold shadow-sm hover:opacity-95 cursor-pointer inline-flex items-center gap-1"
                                                     >
-                                                        <Check className="w-3.5 h-3.5" /> Accept (+50 XP)
+                                                        <Check className="w-3.5 h-3.5" /> Accept
                                                     </button>
                                                 </div>
                                             </div>

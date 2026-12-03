@@ -119,7 +119,7 @@ export const getFollowers = async (req: AuthRequest, res: Response): Promise<voi
 
         const followingSet = new Set(myFollowingIds.map(f => f.followingId));
 
-        res.setHeader('Cache-Control', 'private, max-age=10, stale-while-revalidate=30');
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
         res.status(200).json({
             followers: followers
                 .filter(f => f.follower.id !== userId)
@@ -154,7 +154,7 @@ export const getFollowing = async (req: AuthRequest, res: Response): Promise<voi
 
         const followerSet = new Set(myFollowerIds.map(f => f.followerId));
 
-        res.setHeader('Cache-Control', 'private, max-age=10, stale-while-revalidate=30');
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
         res.status(200).json({
             following: following
                 .filter(f => f.following.id !== userId)
@@ -180,7 +180,7 @@ export const getFollowStats = async (req: AuthRequest, res: Response): Promise<v
             prisma.follow.count({ where: { followerId: userId } })
         ]);
 
-        res.setHeader('Cache-Control', 'private, max-age=10, stale-while-revalidate=30');
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
         res.status(200).json({ followerCount, followingCount });
     } catch (error) {
         res.status(500).json({ error: "Failed to calculate network telemetry" });
@@ -276,7 +276,7 @@ export const getNetworkOverview = async (req: AuthRequest, res: Response): Promi
             .slice(0, 12)
             .map(({ _rank, ...rest }) => rest);
 
-        res.setHeader('Cache-Control', 'private, max-age=10, stale-while-revalidate=30');
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
         res.status(200).json({
             stats: {
                 followerCount: followerIds.length,

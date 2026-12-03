@@ -189,6 +189,12 @@ export default function MatchMatrix() {
 
     const handleFollow = async (followingId: string, isCurrentlyFollowing: boolean) => {
         haptic.light();
+        const nextFollow = !isCurrentlyFollowing;
+        // 0ms optimistic update
+        setMatches(prev => prev.map(m => (m.id === followingId ? { ...m, isFollowing: nextFollow } : m)));
+        setRecommendations(prev => prev.map(r => (r.id === followingId ? { ...r, isFollowing: nextFollow } : r)));
+        showToast(nextFollow ? "Following ✓" : "Unfollowed");
+
         try {
             const token = localStorage.getItem("swapifhy_token");
             const method = isCurrentlyFollowing ? "DELETE" : "POST";
@@ -198,13 +204,13 @@ export default function MatchMatrix() {
                 headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
                 body: JSON.stringify({ followingId })
             });
-            if (res.ok) {
-                setMatches(prev => prev.map(m => (m.id === followingId ? { ...m, isFollowing: !isCurrentlyFollowing } : m)));
-                setRecommendations(prev => prev.map(r => (r.id === followingId ? { ...r, isFollowing: !isCurrentlyFollowing } : r)));
-                showToast(isCurrentlyFollowing ? "Removed from following" : "Added to your network!");
-            }
+            if (!res.ok) throw new Error("Follow sync failed");
+            window.dispatchEvent(new CustomEvent("swapifhy-sync-changed"));
         } catch (err) {
             console.error(err);
+            setMatches(prev => prev.map(m => (m.id === followingId ? { ...m, isFollowing: isCurrentlyFollowing } : m)));
+            setRecommendations(prev => prev.map(r => (r.id === followingId ? { ...r, isFollowing: isCurrentlyFollowing } : r)));
+            showToast("Could not update follow");
         }
     };
 

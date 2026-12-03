@@ -51,7 +51,7 @@ export const getExplore = async (req: AuthRequest, res: Response): Promise<void>
             isPerfectMatch: false
         }));
 
-        res.setHeader('Cache-Control', 'private, max-age=15, stale-while-revalidate=30');
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
         res.status(200).json({ matches: formattedUsers });
     } catch (error) {
         console.error("Explore Error:", error);
@@ -202,7 +202,7 @@ export const getMatches = async (req: AuthRequest, res: Response): Promise<void>
 
         const recommendations = recUsers.map(formatMatchUser);
 
-        res.setHeader('Cache-Control', 'private, max-age=15, stale-while-revalidate=30');
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
         res.status(200).json({
             matches: formattedMatches,
             recommendations,
@@ -315,7 +315,7 @@ export const getAllUsers = async (req: AuthRequest, res: Response): Promise<void
             };
         });
 
-        res.setHeader('Cache-Control', 'private, max-age=15, stale-while-revalidate=30');
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
         res.status(200).json({
             matches: formatted,
             networkStats: {

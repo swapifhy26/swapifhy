@@ -188,7 +188,7 @@ async function fetchWithRetry(url: string, options: RequestInit = {}, attempts =
     let lastError: unknown;
     for (let i = 0; i < attempts; i++) {
         try {
-            const res = await fetch(url, options);
+            const res = await fetch(url, { cache: "no-store", ...options });
             if ((res.status === 502 || res.status === 503 || res.status === 504) && i < attempts - 1) {
                 await new Promise(resolve => setTimeout(resolve, 900 * (i + 1)));
                 continue;
@@ -572,9 +572,18 @@ export default function ProfilePage() {
         }
         const token = localStorage.getItem("swapifhy_token");
         if (!token) return;
-        setFollowBusy(true);
-        haptic.medium();
         const currentlyFollowing = Boolean(profile.isFollowing);
+        const nextFollow = !currentlyFollowing;
+
+        // 0ms optimistic follow toggle
+        haptic.medium();
+        setProfile(prev => prev ? {
+            ...prev,
+            isFollowing: nextFollow,
+            followersCount: Math.max(0, (prev.followersCount || 0) + (nextFollow ? 1 : -1))
+        } : prev);
+        showToast(nextFollow ? `Following ${profile.name}!` : `Unfollowed ${profile.name}`);
+
         try {
             const res = await fetch(
                 `${API_URL}${currentlyFollowing ? "/api/follow/sever" : "/api/follow/sync"}`,
@@ -587,18 +596,16 @@ export default function ProfilePage() {
                     body: JSON.stringify({ followingId: profile.id })
                 }
             );
-            if (res.ok) {
-                setProfile(prev => prev ? {
-                    ...prev,
-                    isFollowing: !currentlyFollowing,
-                    followersCount: Math.max(0, (prev.followersCount || 0) + (currentlyFollowing ? -1 : 1))
-                } : prev);
-                showToast(currentlyFollowing ? `Unfollowed ${profile.name}` : `Following ${profile.name}!`);
-            }
+            if (!res.ok) throw new Error("Follow failed");
+            window.dispatchEvent(new CustomEvent("swapifhy-sync-changed"));
         } catch {
+            // Rollback on failure
+            setProfile(prev => prev ? {
+                ...prev,
+                isFollowing: currentlyFollowing,
+                followersCount: Math.max(0, (prev.followersCount || 0) + (currentlyFollowing ? 1 : -1))
+            } : prev);
             showToast("Could not update follow status");
-        } finally {
-            setFollowBusy(false);
         }
     };
 

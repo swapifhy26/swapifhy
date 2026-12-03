@@ -212,7 +212,7 @@ export const getConversations = async (req: AuthRequest, res: Response): Promise
             };
         });
 
-        res.setHeader('Cache-Control', 'private, max-age=5, stale-while-revalidate=15');
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
         res.status(200).json({ conversations: formattedConversations });
     } catch (error) {
         res.status(500).json({ error: "Failed to fetch conversations" });
@@ -445,20 +445,29 @@ export const revokeSwap = async (req: AuthRequest, res: Response): Promise<void>
         if (!userId) { res.status(401).json({ error: "Unauthorized" }); return; }
 
         const swap = await prisma.swap.findUnique({ where: { id: swapId } });
-        if (!swap || swap.proposerId !== userId || swap.status !== "PENDING") {
-            res.status(400).json({ error: "Invalid swap request to revoke" });
+        if (!swap || (swap.proposerId !== userId && swap.receiverId !== userId) || swap.status !== "PENDING") {
+            res.status(400).json({ error: "Invalid swap request to remove" });
             return;
         }
 
         // Delete the swap (cascade deletes messages)
         await prisma.swap.delete({ where: { id: swapId } });
-        
-        // Deduct the 50 XP they got for proposing
-        await prisma.user.update({ where: { id: userId }, data: { xp: { decrement: 50 } } });
 
-        res.status(200).json({ success: true });
+        // Clamp XP so it never drops below 0
+        const proposer = await prisma.user.findUnique({
+            where: { id: swap.proposerId },
+            select: { xp: true }
+        });
+        if (proposer) {
+            await prisma.user.update({
+                where: { id: swap.proposerId },
+                data: { xp: Math.max(0, proposer.xp - 50) }
+            });
+        }
+
+        res.status(200).json({ success: true, swapId });
     } catch (err) {
         console.error(err);
-        res.status(500).json({ error: "Failed to revoke swap" });
+        res.status(500).json({ error: "Failed to remove swap" });
     }
 };

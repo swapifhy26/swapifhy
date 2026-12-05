@@ -71,6 +71,7 @@ model User {
   likes          Like[]
   supportTickets SupportTicket[]
   passkeys       Passkey[]
+  gameScores     GameScore[]
 }
 
 model Follow {
@@ -373,4 +374,19 @@ model PasskeyChallenge {
   createdAt DateTime @default(now())
 
   @@index([expiresAt])
+}
+
+model GameScore {
+  id        String   @id @default(uuid())
+  userId    String
+  game      String
+  score     Int
+  meta      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, game])
+  @@index([game, score(sort: Desc)])
 }

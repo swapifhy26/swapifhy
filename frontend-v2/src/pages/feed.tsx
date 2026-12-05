@@ -15,6 +15,7 @@ import {
 import { useRouter } from "next/router";
 import { API_URL } from "../lib/api";
 import { ChatPanel } from "../components/ChatPanel";
+import { Loader } from "../components/ui/Loader";
 import { haptic } from "../lib/haptics";
 import {
     getCoverTheme,
@@ -857,7 +858,7 @@ export default function SwapFeed() {
                     {/* Posts Stream */}
                     <div className="space-y-5">
                         {loading ? (
-                            [...Array(3)].map((_, i) => <div key={i} className="h-[240px] rounded-3xl glass-elite animate-pulse" />)
+                            <Loader inline message="Loading community feed..." subtitle="Fetching live posts & skill swaps" />
                         ) : filteredPosts.length === 0 ? (
                             <div className="text-center py-20 glass-elite rounded-3xl border border-border/80">
                                 <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-4 border border-primary/20">

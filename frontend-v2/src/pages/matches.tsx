@@ -9,6 +9,7 @@ import {
     Compass, Check, SlidersHorizontal, ArrowRight, HeartHandshake
 } from "lucide-react";
 import { ChatPanel } from "../components/ChatPanel";
+import { Loader } from "../components/ui/Loader";
 import { API_URL } from "../lib/api";
 import { haptic } from "../lib/haptics";
 import { getCoverTheme, resolveMediaUrl, getSkillBadgeColor } from "../lib/profileThemes";
@@ -413,11 +414,7 @@ export default function MatchMatrix() {
 
                         {/* Matches Cards Grid */}
                         {loading ? (
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 animate-pulse">
-                                {[1, 2, 3, 4].map(i => (
-                                    <div key={i} className="h-80 rounded-3xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-white/10" />
-                                ))}
-                            </div>
+                            <Loader inline message="Matching your Swap DNA..." subtitle="Pairing compatible teaching & learning goals" />
                         ) : filteredMatches.length > 0 ? (
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                                 {filteredMatches.map((m, i) => {

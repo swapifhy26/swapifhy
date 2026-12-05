@@ -22,6 +22,7 @@ import {
 } from "../lib/profileThemes";
 import { SkillTagManager } from "../components/SkillTagManager";
 import { ChatPanel } from "../components/ChatPanel";
+import { Loader } from "../components/ui/Loader";
 
 interface SkillItem {
     name: string;
@@ -694,17 +695,7 @@ export default function ProfilePage() {
     };
 
     if (loading) {
-        return (
-            <div className="min-h-screen w-full max-w-5xl mx-auto px-4 pt-24 pb-16 space-y-6">
-                <div className="h-64 rounded-3xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-white/10 animate-pulse" />
-                <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-                    {[1, 2, 3, 4].map(i => (
-                        <div key={i} className="h-28 rounded-2xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-white/10 animate-pulse" />
-                    ))}
-                </div>
-                <div className="h-72 rounded-3xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-white/10 animate-pulse" />
-            </div>
-        );
+        return <Loader message="Loading profile & analytics..." />;
     }
 
     if (errorMsg || !profile) {

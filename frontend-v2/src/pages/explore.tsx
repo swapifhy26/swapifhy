@@ -11,6 +11,7 @@ import {
     PenTool, Dumbbell, Utensils, TrendingUp, Activity, HeartHandshake
 } from "lucide-react";
 import { ChatPanel } from "../components/ChatPanel";
+import { Loader } from "../components/ui/Loader";
 import { API_URL } from "../lib/api";
 import { haptic } from "../lib/haptics";
 import { getCoverTheme, resolveMediaUrl, getSkillBadgeColor } from "../lib/profileThemes";
@@ -866,11 +867,7 @@ export default function Explore() {
 
                 {/* MEMBERS DIRECTORY GRID */}
                 {loading ? (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 animate-pulse">
-                        {[...Array(6)].map((_, i) => (
-                            <div key={i} className="h-[370px] rounded-3xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-white/10" />
-                        ))}
-                    </div>
+                    <Loader inline message="Discovering active mentors & peers..." subtitle="Scanning 400+ skill builders" />
                 ) : processedMatches.length === 0 ? (
                     <div className="rounded-3xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-white/10 p-14 text-center space-y-3">
                         <Search className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto" />

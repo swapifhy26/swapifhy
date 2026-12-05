@@ -12,6 +12,7 @@ import { API_URL } from "../lib/api";
 import { haptic } from "../lib/haptics";
 import { getCoverTheme, resolveMediaUrl, getSkillBadgeColor } from "../lib/profileThemes";
 import { ChatPanel } from "../components/ChatPanel";
+import { Loader } from "../components/ui/Loader";
 
 const AVATAR_GRADIENTS = [
     "from-cyan-500 to-blue-600",
@@ -594,11 +595,7 @@ export default function SwapNetwork() {
                             </div>
 
                             {loading ? (
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 animate-pulse">
-                                    {[1, 2, 3, 4].map(i => (
-                                        <div key={i} className="h-32 rounded-2xl bg-slate-100 dark:bg-white/5" />
-                                    ))}
-                                </div>
+                                <Loader inline message="Syncing your Swapifhy circle..." />
                             ) : visibleNodes.length === 0 ? (
                                 <div className="py-10 text-center rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-dashed border-slate-200 dark:border-white/10 space-y-2">
                                     <Users className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />

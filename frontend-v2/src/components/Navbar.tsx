@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { LogOut, User, Users, Compass, Zap, MessageSquare, Bell, HelpCircle, Eye, LayoutGrid, Flame, Sparkles, SlidersHorizontal, X, Sun, Moon, ChevronRight } from "lucide-react";
+import { LogOut, User, Users, Compass, Zap, MessageSquare, Gamepad2, Bell, HelpCircle, Eye, LayoutGrid, Flame, Sparkles, SlidersHorizontal, X, Sun, Moon, ChevronRight } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { API_URL } from "../lib/api";
 import { haptic } from "../lib/haptics";
@@ -163,7 +163,7 @@ export default function Navbar({ isDark, setIsDark, toggleChatList }: { isDark: 
                     <span className="hidden lg:block text-lg md:text-xl font-heading font-semibold tracking-[-0.02em] text-foreground whitespace-nowrap">Swapifhy</span>
                 </Link>
 
-                <div className="hidden md:flex items-center gap-5 lg:gap-8 xl:gap-10 text-sm font-semibold text-foreground tracking-tight whitespace-nowrap">
+                <div className="hidden md:flex items-center gap-3.5 lg:gap-6 xl:gap-8 text-sm font-semibold text-foreground tracking-tight whitespace-nowrap">
                     {userName ? (
                         <>
                             <Link href="/feed" className={`${router.pathname === "/feed" ? "text-primary" : "text-muted-foreground hover:text-foreground"} transition-all duration-300 relative after:absolute after:w-full after:scale-x-0 after:h-[2px] after:bottom-[-4px] after:left-0 after:bg-primary hover:after:scale-x-100 after:origin-bottom-right hover:after:origin-bottom-left after:transition-transform after:duration-300`}>Feed</Link>
@@ -179,6 +179,14 @@ export default function Navbar({ isDark, setIsDark, toggleChatList }: { isDark: 
                                 <span>Messages</span>
                                 <div className="absolute -top-1 -right-1 w-2 h-2 bg-primary rounded-full animate-pulse shadow-[0_0_8px_rgba(75,100,250,0.8)] opacity-0 group-hover:opacity-100 transition-opacity" />
                             </button>
+                            <Link
+                                href="/games"
+                                onClick={() => haptic.light()}
+                                className={`${router.pathname === "/games" ? "text-primary" : "text-muted-foreground hover:text-primary"} transition-all duration-300 flex items-center gap-1.5 relative group after:absolute after:w-full after:h-[2px] after:bottom-[-4px] after:left-0 after:bg-primary after:transition-transform after:duration-300 ${router.pathname === "/games" ? "after:scale-x-100 after:origin-bottom-left" : "after:scale-x-0 hover:after:scale-x-100 after:origin-bottom-right hover:after:origin-bottom-left"}`}
+                            >
+                                <Gamepad2 className="w-4 h-4" />
+                                <span>Games</span>
+                            </Link>
                         </>
                     ) : (
                         <>
@@ -515,6 +523,27 @@ export default function Navbar({ isDark, setIsDark, toggleChatList }: { isDark: 
                                     <p className="text-[10px] font-medium text-muted-foreground truncate">Support &amp; Tips</p>
                                 </div>
                             </Link>
+
+                            <Link
+                                href="/games"
+                                onClick={() => { haptic.light(); setIsHubOpen(false); }}
+                                className={`col-span-2 flex items-center justify-between gap-2.5 p-3 rounded-2xl border transition-all active:scale-[0.98] ${
+                                    router.pathname === "/games"
+                                        ? "bg-amber-500/12 border-amber-500/40"
+                                        : "bg-slate-50/75 dark:bg-white/[0.03] border-slate-200/70 dark:border-white/10"
+                                }`}
+                            >
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                    <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 via-orange-500 to-rose-500 text-white flex items-center justify-center shadow-sm shrink-0">
+                                        <Gamepad2 className="w-4 h-4" />
+                                    </div>
+                                    <div className="min-w-0">
+                                        <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate">Mini-Games &amp; Leaderboard</p>
+                                        <p className="text-[10px] font-medium text-muted-foreground truncate">Squirrel Smash, Sudoku, Connect 4 &amp; 2048</p>
+                                    </div>
+                                </div>
+                                <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
+                            </Link>
                         </div>
 
                         {/* Quick Swap Hub & Log Out Row */}
@@ -560,7 +589,7 @@ export default function Navbar({ isDark, setIsDark, toggleChatList }: { isDark: 
                         }`}
                     >
                         <LayoutGrid className={`w-[19px] h-[19px] transition-colors ${router.pathname === "/feed" && !isHubOpen ? "text-primary" : "text-muted-foreground"}`} />
-                        <span className={`text-[10px] font-bold mt-1 leading-none truncate max-w-full px-1 ${router.pathname === "/feed" && !isHubOpen ? "text-primary" : "text-muted-foreground"}`}>Feed</span>
+                        <span className={`text-[9.5px] sm:text-[10px] font-bold mt-1 leading-none truncate max-w-full px-0.5 ${router.pathname === "/feed" && !isHubOpen ? "text-primary" : "text-muted-foreground"}`}>Feed</span>
                     </Link>
 
                     <Link
@@ -573,7 +602,7 @@ export default function Navbar({ isDark, setIsDark, toggleChatList }: { isDark: 
                         }`}
                     >
                         <Compass className={`w-[19px] h-[19px] transition-colors ${router.pathname === "/explore" && !isHubOpen ? "text-primary" : "text-muted-foreground"}`} />
-                        <span className={`text-[10px] font-bold mt-1 leading-none truncate max-w-full px-1 ${router.pathname === "/explore" && !isHubOpen ? "text-primary" : "text-muted-foreground"}`}>Explore</span>
+                        <span className={`text-[9.5px] sm:text-[10px] font-bold mt-1 leading-none truncate max-w-full px-0.5 ${router.pathname === "/explore" && !isHubOpen ? "text-primary" : "text-muted-foreground"}`}>Explore</span>
                     </Link>
 
                     <button
@@ -586,10 +615,24 @@ export default function Navbar({ isDark, setIsDark, toggleChatList }: { isDark: 
                         className="relative flex-1 min-w-0 flex flex-col items-center justify-center h-[52px] mx-0.5 rounded-[1.4rem] bg-gradient-to-tr from-sky-500 via-cyan-500 to-indigo-600 text-white shadow-lg shadow-sky-500/30 transition-all duration-200 active:scale-95"
                         aria-label="Open Swap Hub Chats"
                     >
-                        <span className="absolute top-1.5 right-2.5 w-2 h-2 rounded-full bg-emerald-300 ring-2 ring-sky-500 animate-pulse" />
-                        <MessageSquare className="w-[19px] h-[19px] text-white" />
-                        <span className="text-[10px] font-extrabold mt-0.5 leading-none tracking-tight text-white">Chats</span>
+                        <span className="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-emerald-300 ring-2 ring-sky-500 animate-pulse" />
+                        <MessageSquare className="w-[18px] h-[18px] text-white" />
+                        <span className="text-[9.5px] sm:text-[10px] font-extrabold mt-0.5 leading-none tracking-tight text-white">Chats</span>
                     </button>
+
+                    <Link
+                        href="/games"
+                        onClick={() => { haptic.light(); setIsHubOpen(false); }}
+                        className={`relative flex-1 min-w-0 flex flex-col items-center justify-center h-[52px] rounded-[1.35rem] transition-all duration-200 active:scale-95 ${
+                            router.pathname === "/games" && !isHubOpen
+                                ? "bg-amber-500/15 dark:bg-amber-400/15 text-amber-600 dark:text-amber-400"
+                                : "text-muted-foreground hover:bg-foreground/5"
+                        }`}
+                        aria-label="Mini-Games Arcade"
+                    >
+                        <Gamepad2 className={`w-[19px] h-[19px] transition-colors ${router.pathname === "/games" && !isHubOpen ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"}`} />
+                        <span className={`text-[9.5px] sm:text-[10px] font-bold mt-1 leading-none truncate max-w-full px-0.5 ${router.pathname === "/games" && !isHubOpen ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"}`}>Games</span>
+                    </Link>
 
                     <Link
                         href="/network"
@@ -601,7 +644,7 @@ export default function Navbar({ isDark, setIsDark, toggleChatList }: { isDark: 
                         }`}
                     >
                         <Users className={`w-[19px] h-[19px] transition-colors ${router.pathname === "/network" && !isHubOpen ? "text-primary" : "text-muted-foreground"}`} />
-                        <span className={`text-[10px] font-bold mt-1 leading-none truncate max-w-full px-1 ${router.pathname === "/network" && !isHubOpen ? "text-primary" : "text-muted-foreground"}`}>Network</span>
+                        <span className={`text-[9.5px] sm:text-[10px] font-bold mt-1 leading-none truncate max-w-full px-0.5 ${router.pathname === "/network" && !isHubOpen ? "text-primary" : "text-muted-foreground"}`}>Network</span>
                     </Link>
 
                     <button
@@ -624,7 +667,7 @@ export default function Navbar({ isDark, setIsDark, toggleChatList }: { isDark: 
                         ) : (
                             <Sparkles className={`w-[19px] h-[19px] transition-colors ${isHubRoute ? "text-primary" : "text-muted-foreground"}`} />
                         )}
-                        <span className={`text-[10px] font-bold mt-1 leading-none truncate max-w-full px-1 ${isHubOpen || isHubRoute ? "text-primary" : "text-muted-foreground"}`}>
+                        <span className={`text-[9.5px] sm:text-[10px] font-bold mt-1 leading-none truncate max-w-full px-0.5 ${isHubOpen || isHubRoute ? "text-primary" : "text-muted-foreground"}`}>
                             {isHubOpen ? "Close" : "Hub"}
                         </span>
                     </button>

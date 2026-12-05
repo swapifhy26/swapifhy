@@ -32,6 +32,7 @@ interface ChatPanelProps {
     onClose: () => void;
     onBackToHub?: () => void;
     currentUserId?: string;
+    embedded?: boolean;
 }
 
 const QUICK_REACTIONS = ["❤️", "👍", "😂", "🔥", "🙌"];
@@ -72,7 +73,7 @@ const formatLastSeen = (isOnline: boolean, lastActiveAt?: string | null) => {
     return `last seen ${new Date(lastActiveAt).toLocaleDateString([], { month: "short", day: "numeric" })}`;
 };
 
-export const ChatPanel = ({ swapId, onClose, onBackToHub, currentUserId: propUserId }: ChatPanelProps) => {
+export const ChatPanel = ({ swapId, onClose, onBackToHub, currentUserId: propUserId, embedded = false }: ChatPanelProps) => {
     const [messages, setMessages] = useState<Message[]>([]);
     const [inputText, setInputText] = useState("");
     const [showEmojiPicker, setShowEmojiPicker] = useState(false);
@@ -171,12 +172,29 @@ export const ChatPanel = ({ swapId, onClose, onBackToHub, currentUserId: propUse
             });
             const data = await res.json();
             if (Array.isArray(data.messages)) {
-                const cleanMsgs = data.messages.filter(
+                const cleanMsgs: Message[] = data.messages.filter(
                     (m: Message) => !m.senderId?.startsWith("SYSTEM_WARNING") && !/WARNING: Your message violated/i.test(m.content || "")
                 );
                 setMessages(prev => {
                     const pendingMsgs = prev.filter(p => p.pending && !cleanMsgs.some((cm: Message) => cm.content === p.content));
-                    return [...cleanMsgs, ...pendingMsgs];
+                    const nextMsgs = [...cleanMsgs, ...pendingMsgs];
+                    if (prev.length === nextMsgs.length) {
+                        let identical = true;
+                        for (let i = 0; i < prev.length; i++) {
+                            if (
+                                prev[i].id !== nextMsgs[i].id ||
+                                prev[i].isRead !== nextMsgs[i].isRead ||
+                                prev[i].isRevoked !== nextMsgs[i].isRevoked ||
+                                prev[i].content !== nextMsgs[i].content ||
+                                JSON.stringify(prev[i].details || null) !== JSON.stringify(nextMsgs[i].details || null)
+                            ) {
+                                identical = false;
+                                break;
+                            }
+                        }
+                        if (identical) return prev;
+                    }
+                    return nextMsgs;
                 });
             }
             if (data.partner) {
@@ -220,6 +238,10 @@ export const ChatPanel = ({ swapId, onClose, onBackToHub, currentUserId: propUse
     useEffect(() => {
         if (!swapId) return;
         initialScrollDoneRef.current = false;
+        setActiveMessageId(null);
+        setReplyingTo(null);
+        setShowMenu(false);
+        setShowEmojiPicker(false);
         fetchData();
         fetchProfile();
         sendHeartbeat();
@@ -563,28 +585,18 @@ export const ChatPanel = ({ swapId, onClose, onBackToHub, currentUserId: propUse
     const partnerImg = resolveMediaUrl(partner?.avatarUrl);
     const nonSystemMessages = messages.filter(m => m.senderId !== "SYSTEM");
 
-    return (
-        <AnimatePresence>
-            <div className="fixed inset-0 z-[210] flex justify-end">
-                <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    onClick={onClose}
-                    className="fixed inset-0 bg-slate-950/35 backdrop-blur-[2px]"
-                />
-
-                <motion.div
-                    initial={{ x: "100%", opacity: 0.7 }}
-                    animate={{ x: 0, opacity: 1 }}
-                    exit={{ x: "100%", opacity: 0.7 }}
-                    transition={{ type: "spring", damping: 30, stiffness: 320 }}
-                    className={`relative z-10 h-[100dvh] bg-white dark:bg-slate-950 border-l border-slate-200 dark:border-white/10 flex flex-col shadow-2xl overflow-hidden transition-[width] duration-200 ${
-                        isExpanded ? "w-full lg:w-[680px]" : "w-full sm:w-[440px]"
-                    }`}
-                >
+    const chatBody = (
+        <div
+            className={
+                embedded
+                    ? "relative h-full w-full bg-white dark:bg-[#0b141a] flex flex-col overflow-hidden"
+                    : `relative z-10 h-[100dvh] bg-white dark:bg-[#0b141a] border-l border-slate-200 dark:border-white/10 flex flex-col shadow-2xl overflow-hidden transition-[width] duration-200 ${
+                          isExpanded ? "w-full lg:w-[680px]" : "w-full sm:w-[440px]"
+                      }`
+            }
+        >
                     {/* WHATSAPP-STYLE TOP HEADER */}
-                    <div className="px-3 sm:px-5 pt-[max(0.75rem,env(safe-area-inset-top,0px))] sm:pt-3 pb-3 border-b border-slate-200 dark:border-white/10 flex items-center justify-between bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-md">
+                    <div className="px-3 sm:px-5 pt-[max(0.75rem,env(safe-area-inset-top,0px))] sm:pt-3 pb-3 border-b border-slate-200 dark:border-white/10 flex items-center justify-between bg-slate-50/95 dark:bg-[#202c33]/95 backdrop-blur-md">
                         <div className="flex items-center gap-2 min-w-0">
                             {onBackToHub && (
                                 <button
@@ -593,7 +605,7 @@ export const ChatPanel = ({ swapId, onClose, onBackToHub, currentUserId: propUse
                                         haptic.light();
                                         onBackToHub();
                                     }}
-                                    className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+                                    className={`p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0 ${embedded ? "md:hidden" : ""}`}
                                     title="Back to Swap Hub"
                                 >
                                     <ArrowLeft className="w-4 h-4" />
@@ -648,13 +660,16 @@ export const ChatPanel = ({ swapId, onClose, onBackToHub, currentUserId: propUse
                                 {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
                             </button>
 
-                            <button
-                                type="button"
-                                onClick={() => setIsExpanded(e => !e)}
-                                className="p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-white/10 transition-colors hidden lg:flex cursor-pointer"
-                            >
-                                {isExpanded ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-                            </button>
+                            {!embedded && (
+                                <button
+                                    type="button"
+                                    onClick={() => setIsExpanded(e => !e)}
+                                    className="p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-white/10 transition-colors hidden lg:flex cursor-pointer"
+                                    title={isExpanded ? "Restore width" : "Expand chat"}
+                                >
+                                    {isExpanded ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+                                </button>
+                            )}
 
                             <div className="relative" ref={menuRef}>
                                 <button
@@ -1092,31 +1107,60 @@ export const ChatPanel = ({ swapId, onClose, onBackToHub, currentUserId: propUse
                             </button>
                         </div>
                     </div>
-                </motion.div>
+        </div>
+    );
 
-                <SyncBridgeModal
-                    isOpen={isBridgeModalOpen}
-                    onClose={() => setIsBridgeModalOpen(false)}
-                    onShare={details => sendMessage("CONTACT_SHARE", details)}
-                    userProfile={userProfile}
-                />
+    return (
+        <>
+            {embedded ? (
+                chatBody
+            ) : (
+                <AnimatePresence>
+                    <div className="fixed inset-0 z-[210] flex justify-end">
+                        <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 0.18 }}
+                            onClick={onClose}
+                            className="fixed inset-0 bg-slate-950/35"
+                        />
 
-                {lightboxUrl && (
-                    <div
-                        onClick={() => setLightboxUrl(null)}
-                        className="fixed inset-0 z-[320] bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4 cursor-zoom-out"
-                    >
-                        <button
-                            type="button"
-                            onClick={() => setLightboxUrl(null)}
-                            className="absolute top-5 right-5 p-2.5 rounded-full bg-white/10 text-white hover:bg-white/20"
+                        <motion.div
+                            initial={{ x: "100%" }}
+                            animate={{ x: 0 }}
+                            exit={{ x: "100%" }}
+                            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                            className="relative z-10 h-[100dvh] flex justify-end w-full sm:w-auto"
                         >
-                            <X className="w-5 h-5" />
-                        </button>
-                        <img src={lightboxUrl} alt="Attachment preview" className="max-w-full max-h-[88vh] rounded-2xl object-contain" />
+                            {chatBody}
+                        </motion.div>
                     </div>
-                )}
-            </div>
-        </AnimatePresence>
+                </AnimatePresence>
+            )}
+
+            <SyncBridgeModal
+                isOpen={isBridgeModalOpen}
+                onClose={() => setIsBridgeModalOpen(false)}
+                onShare={details => sendMessage("CONTACT_SHARE", details)}
+                userProfile={userProfile}
+            />
+
+            {lightboxUrl && (
+                <div
+                    onClick={() => setLightboxUrl(null)}
+                    className="fixed inset-0 z-[320] bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4 cursor-zoom-out"
+                >
+                    <button
+                        type="button"
+                        onClick={() => setLightboxUrl(null)}
+                        className="absolute top-5 right-5 p-2.5 rounded-full bg-white/10 text-white hover:bg-white/20"
+                    >
+                        <X className="w-5 h-5" />
+                    </button>
+                    <img src={lightboxUrl} alt="Attachment preview" className="max-w-full max-h-[88vh] rounded-2xl object-contain" />
+                </div>
+            )}
+        </>
     );
 };

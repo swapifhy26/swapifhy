@@ -6,6 +6,8 @@ import { Loader } from './ui/Loader';
 import { ChatListPanel } from './ChatListPanel';
 import { ChatPanel } from './ChatPanel';
 import { InstallPwaBanner } from './InstallPwaBanner';
+import { motion, AnimatePresence } from 'framer-motion';
+import { MessageSquare, Lock, X } from 'lucide-react';
 
 // Pages that manage their own full-page layout (no global navbar)
 const STANDALONE_ROUTES = ['/auth', '/onboarding'];
@@ -57,6 +59,43 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
         };
     }, []);
 
+    const isChatHubOpen = isChatListOpen || isChatOpen;
+
+    const closeChatHub = () => {
+        setIsChatOpen(false);
+        setIsChatListOpen(false);
+    };
+
+    const toggleChatHub = () => {
+        if (isChatHubOpen) {
+            closeChatHub();
+        } else {
+            setIsChatListOpen(true);
+        }
+    };
+
+    useEffect(() => {
+        if (!isChatHubOpen) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') closeChatHub();
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [isChatHubOpen]);
+
+    useEffect(() => {
+        const onOpenDirectChat = (e: Event) => {
+            const detail = (e as CustomEvent<{ swapId?: string }>).detail;
+            if (detail?.swapId) {
+                setActiveSwapId(detail.swapId);
+                setIsChatListOpen(true);
+                setIsChatOpen(true);
+            }
+        };
+        window.addEventListener('swapifhy-open-chat', onOpenDirectChat);
+        return () => window.removeEventListener('swapifhy-open-chat', onOpenDirectChat);
+    }, []);
+
     const handleSetIsDark = (nextDark: boolean) => {
         localStorage.setItem('swapifhy_theme', nextDark ? 'dark' : 'light');
         setIsDark(nextDark);
@@ -97,7 +136,7 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
             <InstallPwaBanner />
 
             {/* Global navbar — hidden on standalone pages like /auth */}
-            {!isStandalone && <Navbar isDark={isDark} setIsDark={handleSetIsDark} toggleChatList={() => setIsChatListOpen(!isChatListOpen)} />}
+            {!isStandalone && <Navbar isDark={isDark} setIsDark={handleSetIsDark} toggleChatList={toggleChatHub} />}
 
             <main className="relative z-10 w-full min-w-0 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] md:pb-0">
                 {!mounted && <Loader />}
@@ -106,29 +145,95 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
                 </div>
             </main>
 
-            {/* GLOBAL CHAT INTERFACES */}
-            {isChatListOpen && (
-                <ChatListPanel 
-                    onClose={() => setIsChatListOpen(false)} 
-                    onSelectChat={(swapId) => {
-                        setActiveSwapId(swapId);
-                        setIsChatOpen(true);
-                        setIsChatListOpen(false);
-                    }}
-                    />
-            )}
+            {/* UNIFIED WHATSAPP WEB (PC) + WHATSAPP MOBILE CHAT WORKSPACE */}
+            <AnimatePresence>
+                {isChatHubOpen && (
+                    <div className="fixed inset-0 z-[200] flex items-center justify-center md:p-4 lg:p-6">
+                        {/* Click-outside backdrop on desktop */}
+                        <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 0.18 }}
+                            onClick={closeChatHub}
+                            className="fixed inset-0 bg-slate-950/45"
+                        />
 
-            {isChatOpen && activeSwapId && (
-                <ChatPanel 
-                    swapId={activeSwapId}
-                    currentUserId={currentUserId || undefined}
-                    onBackToHub={() => {
-                        setIsChatOpen(false);
-                        setIsChatListOpen(true);
-                    }}
-                    onClose={() => setIsChatOpen(false)} 
-                    />
-            )}
+                        {/* Unified Responsive Shell */}
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.985, y: 8 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={{ opacity: 0, scale: 0.985, y: 8 }}
+                            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                            className="relative z-10 w-full h-[100dvh] md:h-[min(86vh,820px)] md:max-w-[1280px] md:rounded-[24px] overflow-hidden border-0 md:border border-slate-200/90 dark:border-white/12 bg-white dark:bg-[#0b141a] shadow-[0_32px_90px_-20px_rgba(15,23,42,0.45)] flex"
+                        >
+                            {/* LEFT PANE: Persistent Conversation Sidebar (always visible on PC, base layer on mobile) */}
+                            <div
+                                className={`w-full md:w-[345px] lg:w-[385px] shrink-0 h-full border-r border-slate-200/85 dark:border-white/10 bg-white dark:bg-[#111b21] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
+                                    isChatOpen && activeSwapId
+                                        ? "-translate-x-[22%] md:translate-x-0 pointer-events-none md:pointer-events-auto"
+                                        : "translate-x-0"
+                                }`}
+                            >
+                                <ChatListPanel
+                                    embedded
+                                    activeSwapId={activeSwapId}
+                                    onClose={closeChatHub}
+                                    onSelectChat={swapId => {
+                                        setActiveSwapId(swapId);
+                                        setIsChatOpen(true);
+                                    }}
+                                />
+                            </div>
+
+                            {/* RIGHT PANE: WhatsApp Web Conversation Area (slides seamlessly over on mobile) */}
+                            <div
+                                className={`absolute inset-0 md:static flex-1 min-w-0 h-full bg-[#efeae2]/70 dark:bg-[#0b141a] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
+                                    isChatOpen && activeSwapId
+                                        ? "translate-x-0"
+                                        : "translate-x-full md:translate-x-0 pointer-events-none md:pointer-events-auto"
+                                }`}
+                            >
+                                {activeSwapId ? (
+                                    <ChatPanel
+                                        key={activeSwapId}
+                                        embedded
+                                        swapId={activeSwapId}
+                                        currentUserId={currentUserId || undefined}
+                                        onBackToHub={() => setIsChatOpen(false)}
+                                        onClose={closeChatHub}
+                                    />
+                                ) : (
+                                    <div className="hidden md:flex flex-col items-center justify-center h-full w-full p-10 text-center relative bg-slate-50/85 dark:bg-[#0b141a]">
+                                        <button
+                                            type="button"
+                                            onClick={closeChatHub}
+                                            aria-label="Close Swap Hub"
+                                            className="absolute top-4 right-4 p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                                        >
+                                            <X className="w-5 h-5" />
+                                        </button>
+
+                                        <div className="w-20 h-20 rounded-3xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-xl shadow-emerald-500/20 mb-5">
+                                            <MessageSquare className="w-9 h-9" />
+                                        </div>
+                                        <h3 className="text-2xl font-heading font-extrabold tracking-tight text-slate-900 dark:text-white mb-2">
+                                            Swap Hub for Web
+                                        </h3>
+                                        <p className="text-sm text-slate-500 dark:text-slate-400 max-w-sm leading-relaxed mb-6">
+                                            Select a conversation on the left to chat freely, share photos, react with emojis, and coordinate skill swaps seamlessly.
+                                        </p>
+                                        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white dark:bg-white/[0.05] border border-slate-200 dark:border-white/10 text-xs font-medium text-slate-500 dark:text-slate-400 shadow-2xs">
+                                            <Lock className="w-3.5 h-3.5 text-emerald-500" />
+                                            <span>Private peer-to-peer messages · Press Esc to close</span>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        </motion.div>
+                    </div>
+                )}
+            </AnimatePresence>
         </div>
     );
 };

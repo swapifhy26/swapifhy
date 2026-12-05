@@ -37,6 +37,8 @@ interface ChatListPanelProps {
     onClose: () => void;
     onSelectChat: (swapId: string) => void;
     currentUserId?: string;
+    embedded?: boolean;
+    activeSwapId?: string | null;
 }
 
 const cleanPreview = (text: string) => {
@@ -67,7 +69,7 @@ const formatRelativeTime = (iso?: string) => {
 
 type FilterMode = "ALL" | "ONLINE" | "UNREAD" | "REQUESTS";
 
-export const ChatListPanel = ({ onClose, onSelectChat }: ChatListPanelProps) => {
+export const ChatListPanel = ({ onClose, onSelectChat, embedded = false, activeSwapId }: ChatListPanelProps) => {
     const [conversations, setConversations] = useState<Conversation[]>([]);
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState("");
@@ -212,28 +214,16 @@ export const ChatListPanel = ({ onClose, onSelectChat }: ChatListPanelProps) => 
         ...(requestsCount > 0 ? [{ mode: "REQUESTS" as FilterMode, label: "Requests", count: requestsCount, dot: "bg-amber-500" }] : [])
     ];
 
-    return (
-        <AnimatePresence>
-            <div className="fixed inset-0 z-[200] flex justify-end">
-                {/* Soft Click-Outside Backdrop */}
-                <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    onClick={onClose}
-                    className="fixed inset-0 bg-slate-950/35 backdrop-blur-[2px]"
-                />
-
-                {/* Full-Height Light/Dark WhatsApp-Style Chat Drawer */}
-                <motion.aside
-                    initial={{ x: "100%", opacity: 0.6 }}
-                    animate={{ x: 0, opacity: 1 }}
-                    exit={{ x: "100%", opacity: 0.6 }}
-                    transition={{ type: "spring", damping: 28, stiffness: 260 }}
-                    className="relative z-10 h-[100dvh] w-full sm:w-[410px] bg-white dark:bg-slate-950 border-l border-slate-200 dark:border-white/10 flex flex-col shadow-2xl overflow-hidden"
-                >
+    const drawerContent = (
+        <aside
+            className={
+                embedded
+                    ? "h-full w-full bg-white dark:bg-[#111b21] flex flex-col overflow-hidden"
+                    : "relative z-10 h-[100dvh] w-full sm:w-[410px] bg-white dark:bg-[#111b21] border-l border-slate-200 dark:border-white/10 flex flex-col shadow-2xl overflow-hidden"
+            }
+        >
                     {/* Header */}
-                    <div className="px-4 sm:px-5 pt-[max(1rem,env(safe-area-inset-top,0px))] sm:pt-4 pb-3.5 sm:pb-4 border-b border-slate-200/80 dark:border-white/10 flex items-center justify-between bg-slate-50/80 dark:bg-white/[0.02]">
+                    <div className="px-4 sm:px-5 pt-[max(1rem,env(safe-area-inset-top,0px))] sm:pt-4 pb-3.5 sm:pb-4 border-b border-slate-200/80 dark:border-white/10 flex items-center justify-between bg-slate-50/85 dark:bg-[#202c33]/70">
                         <div className="flex items-center gap-3">
                             {showNewChat ? (
                                 <button
@@ -518,18 +508,15 @@ export const ChatListPanel = ({ onClose, onSelectChat }: ChatListPanelProps) => 
                                 )}
                             </div>
                         ) : (
-                            <AnimatePresence mode="popLayout">
+                            <div className="space-y-1">
                                 {filteredConversations.map(conv => {
                                     const av = resolveMediaUrl(conv.partnerAvatar);
+                                    const isSelected = Boolean(activeSwapId && activeSwapId === conv.swapId);
                                     return (
-                                        <motion.div
+                                        <div
                                             key={conv.swapId}
                                             role="button"
                                             tabIndex={0}
-                                            layout
-                                            initial={{ opacity: 0, y: 6 }}
-                                            animate={{ opacity: 1, y: 0 }}
-                                            exit={{ opacity: 0, scale: 0.96 }}
                                             onClick={() => {
                                                 haptic.light();
                                                 onSelectChat(conv.swapId);
@@ -540,7 +527,11 @@ export const ChatListPanel = ({ onClose, onSelectChat }: ChatListPanelProps) => 
                                                     onSelectChat(conv.swapId);
                                                 }
                                             }}
-                                            className="w-full p-3 rounded-2xl flex items-center gap-3.5 hover:bg-slate-100/80 dark:hover:bg-white/[0.05] border border-transparent hover:border-slate-200/70 dark:hover:border-white/10 transition-all group text-left cursor-pointer"
+                                            className={`w-full p-3 rounded-2xl flex items-center gap-3.5 border transition-colors duration-150 group text-left cursor-pointer ${
+                                                isSelected
+                                                    ? "bg-emerald-50/95 dark:bg-[#2a3942] border-emerald-200/80 dark:border-emerald-500/20 shadow-2xs"
+                                                    : "border-transparent hover:bg-slate-100/85 dark:hover:bg-[#202c33]"
+                                            }`}
                                         >
                                             <div className="relative shrink-0">
                                                 {av ? (
@@ -554,7 +545,7 @@ export const ChatListPanel = ({ onClose, onSelectChat }: ChatListPanelProps) => 
                                                         {conv.partnerName?.[0]?.toUpperCase() || "S"}
                                                     </div>
                                                 )}
-                                                <div className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-white dark:bg-slate-950 rounded-full flex items-center justify-center">
+                                                <div className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-white dark:bg-[#111b21] rounded-full flex items-center justify-center">
                                                     <span
                                                         className={`w-2.5 h-2.5 rounded-full ${
                                                             conv.isOnline ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-600"
@@ -566,7 +557,7 @@ export const ChatListPanel = ({ onClose, onSelectChat }: ChatListPanelProps) => 
                                             <div className="flex-1 min-w-0">
                                                 <div className="flex items-center justify-between gap-2 mb-0.5">
                                                     <div className="flex items-center gap-1.5 min-w-0">
-                                                        <h5 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors truncate">
+                                                        <h5 className={`text-sm font-bold transition-colors truncate ${isSelected ? "text-emerald-700 dark:text-emerald-300" : "text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400"}`}>
                                                             {conv.partnerName}
                                                         </h5>
                                                         {conv.status === "PENDING" && !conv.isProposer && (
@@ -607,21 +598,45 @@ export const ChatListPanel = ({ onClose, onSelectChat }: ChatListPanelProps) => 
                                                     ) : null}
                                                 </div>
                                             </div>
-                                        </motion.div>
+                                        </div>
                                     );
                                 })}
-                            </AnimatePresence>
+                            </div>
                         )}
                     </div>
 
                     {/* Footer */}
-                    <div className="px-4 sm:px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] sm:pb-3 border-t border-slate-200/80 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.02] flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                    <div className="px-4 sm:px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] sm:pb-3 border-t border-slate-200/80 dark:border-white/10 bg-slate-50/70 dark:bg-[#202c33]/50 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
                         <Link href="/explore" onClick={onClose} className="font-bold hover:text-emerald-600 transition-colors">
                             Explore Directory →
                         </Link>
                         <span className="font-semibold">Swapifhy Chat</span>
                     </div>
-                </motion.aside>
+        </aside>
+    );
+
+    if (embedded) return drawerContent;
+
+    return (
+        <AnimatePresence>
+            <div className="fixed inset-0 z-[200] flex justify-end">
+                <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.18 }}
+                    onClick={onClose}
+                    className="fixed inset-0 bg-slate-950/35"
+                />
+                <motion.div
+                    initial={{ x: "100%" }}
+                    animate={{ x: 0 }}
+                    exit={{ x: "100%" }}
+                    transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                    className="relative z-10 h-[100dvh] w-full sm:w-[410px]"
+                >
+                    {drawerContent}
+                </motion.div>
             </div>
         </AnimatePresence>
     );

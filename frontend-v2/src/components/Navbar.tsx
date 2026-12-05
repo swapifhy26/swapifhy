@@ -18,6 +18,7 @@ export default function Navbar({ isDark, setIsDark, toggleChatList }: { isDark: 
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
     const [isNotificationOpen, setIsNotificationOpen] = useState(false);
     const [isHubOpen, setIsHubOpen] = useState(false);
+    const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
     
     // Notifications State
     const [notifications, setNotifications] = useState<any[]>([]);
@@ -142,6 +143,43 @@ export default function Navbar({ isDark, setIsDark, toggleChatList }: { isDark: 
         setIsNotificationOpen(false);
     }, [router.asPath]);
 
+    // Auto-hide mobile bottom dock while typing in inputs/textareas so virtual keyboards stay uncluttered
+    useEffect(() => {
+        const isEditable = (el: EventTarget | null) => {
+            if (!(el instanceof HTMLElement)) return false;
+            const tag = el.tagName;
+            return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable;
+        };
+        const onFocusIn = (e: FocusEvent) => {
+            if (window.innerWidth < 768 && isEditable(e.target)) {
+                setIsKeyboardOpen(true);
+            }
+        };
+        const onFocusOut = () => {
+            setTimeout(() => {
+                if (!isEditable(document.activeElement)) {
+                    setIsKeyboardOpen(false);
+                }
+            }, 80);
+        };
+        document.addEventListener("focusin", onFocusIn);
+        document.addEventListener("focusout", onFocusOut);
+        return () => {
+            document.removeEventListener("focusin", onFocusIn);
+            document.removeEventListener("focusout", onFocusOut);
+        };
+    }, []);
+
+    // Lock background body scroll while Mobile Hub bottom sheet is open
+    useEffect(() => {
+        if (!isHubOpen) return;
+        const prevOverflow = document.body.style.overflow;
+        document.body.style.overflow = "hidden";
+        return () => {
+            document.body.style.overflow = prevOverflow;
+        };
+    }, [isHubOpen]);
+
     const handleLogout = () => {
         localStorage.removeItem("swapifhy_token");
         setUserName(null);
@@ -155,8 +193,8 @@ export default function Navbar({ isDark, setIsDark, toggleChatList }: { isDark: 
 
     return (
         <>
-        <nav className={`fixed top-0 w-full z-[100] pt-[env(safe-area-inset-top,0px)] transition-all duration-300 ${scrolled ? "bg-surface/90 backdrop-blur-md border-b border-border/80 shadow-md" : "bg-transparent"}`}>
-            <div className={`max-w-7xl mx-auto px-3.5 md:px-6 flex items-center justify-between transition-all duration-300 ${scrolled ? "py-2.5 md:py-4" : "py-3 md:py-6"}`}>
+        <nav className={`fixed top-0 w-full z-[100] pt-[env(safe-area-inset-top,0px)] transition-colors duration-200 ${scrolled ? "bg-surface/92 md:bg-surface/90 backdrop-blur-md border-b border-border/80 shadow-md" : "bg-surface/82 md:bg-transparent backdrop-blur-md md:backdrop-blur-none border-b border-border/40 md:border-b-0"}`}>
+            <div className={`max-w-7xl mx-auto px-3.5 md:px-6 flex items-center justify-between py-2.5 transition-[padding] duration-200 ${scrolled ? "md:py-4" : "md:py-6"}`}>
                 <Link href="/" className="flex items-center gap-2 md:gap-3 transition-transform hover:scale-[1.02] group shrink-0">
                     <img src="/images/swapifhy-mark.png" alt="Swapifhy Logo" className="h-7 md:h-8 w-auto shrink-0 drop-shadow-sm dark:brightness-110 transition-transform duration-500 group-hover:rotate-6" />
                     <span className="md:hidden text-[15px] font-heading font-bold tracking-[-0.02em] text-foreground whitespace-nowrap">Swapifhy</span>
@@ -222,28 +260,31 @@ export default function Navbar({ isDark, setIsDark, toggleChatList }: { isDark: 
                             <div ref={notificationRef} className="relative mr-0.5 md:mr-5">
                                 <button
                                     onClick={() => {
+                                        haptic.light();
                                         setIsNotificationOpen(!isNotificationOpen);
                                         setIsDropdownOpen(false); // Close profile if open
                                         setIsHubOpen(false);
                                     }}
-                                    className="relative p-2 text-muted-foreground hover:text-primary transition-colors focus:outline-none rounded-full hover:bg-foreground/5"
+                                    className="relative p-2 text-muted-foreground hover:text-primary transition-[color,transform] duration-150 focus:outline-none rounded-full hover:bg-foreground/5 active:scale-90"
                                     aria-label="Notifications"
                                 >
                                     <Bell className="w-[18px] h-[18px]" />
-                                    {/* Active Pulse Indicator */}
+                                    {/* Active Unread Badge */}
                                     {unreadCount > 0 && (
-                                        <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-primary rounded-full animate-pulse shadow-[0_0_8px_rgba(75,100,250,0.8)]" />
+                                        <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center shadow-sm ring-2 ring-surface">
+                                            {unreadCount > 9 ? "9+" : unreadCount}
+                                        </span>
                                     )}
                                 </button>
 
                                 <AnimatePresence>
                                     {isNotificationOpen && (
                                         <motion.div 
-                                            initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                                            initial={{ opacity: 0, y: 8, scale: 0.96 }}
                                             animate={{ opacity: 1, y: 0, scale: 1 }}
-                                            exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                                            transition={{ duration: 0.2, ease: "easeOut" }}
-                                            className="fixed md:absolute top-[calc(3.8rem+env(safe-area-inset-top,0px))] md:top-12 left-3 right-3 md:left-auto md:right-[-80px] md:w-80 glass-elite bg-surface/95 backdrop-blur-xl rounded-2xl shadow-xl border border-border/50 py-3 z-50 flex flex-col"
+                                            exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                                            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                                            className="fixed md:absolute top-[calc(3.8rem+env(safe-area-inset-top,0px))] md:top-12 left-2.5 right-2.5 md:left-auto md:right-[-80px] md:w-80 glass-elite bg-surface/96 md:bg-surface/95 backdrop-blur-lg md:backdrop-blur-xl rounded-2xl shadow-xl border border-border/50 py-3 z-50 flex flex-col will-change-transform"
                                         >
                                             <div className="px-4 pb-3 border-b border-border/50 flex justify-between items-center mb-2">
                                                 <h3 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Notifications</h3>
@@ -362,18 +403,27 @@ export default function Navbar({ isDark, setIsDark, toggleChatList }: { isDark: 
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
-                        transition={{ duration: 0.2 }}
+                        transition={{ duration: 0.16 }}
                         onClick={() => setIsHubOpen(false)}
-                        className="md:hidden fixed inset-0 z-[104] bg-slate-950/50 backdrop-blur-sm"
+                        className="md:hidden fixed inset-0 z-[104] bg-slate-950/55"
                     />
                     <motion.div
-                        initial={{ opacity: 0, y: 28, scale: 0.96 }}
+                        initial={{ opacity: 0, y: 36, scale: 0.97 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: 24, scale: 0.96 }}
-                        transition={{ type: "spring", damping: 28, stiffness: 320 }}
-                        className="md:hidden fixed left-2.5 right-2.5 bottom-[calc(5.15rem+env(safe-area-inset-bottom,0px))] z-[110] max-w-[440px] mx-auto rounded-[2rem] bg-white/95 dark:bg-[#0d1424]/95 backdrop-blur-2xl border border-slate-200/90 dark:border-white/12 shadow-[0_24px_60px_-15px_rgba(15,23,42,0.35)] dark:shadow-[0_24px_60px_-15px_rgba(0,0,0,0.85)] p-4 max-h-[76dvh] overflow-y-auto no-scrollbar"
+                        exit={{ opacity: 0, y: 36, scale: 0.97 }}
+                        transition={{ type: "spring", damping: 30, stiffness: 380, mass: 0.85 }}
+                        drag="y"
+                        dragConstraints={{ top: 0, bottom: 200 }}
+                        dragElastic={{ top: 0.04, bottom: 0.45 }}
+                        onDragEnd={(_, info) => {
+                            if (info.offset.y > 65 || info.velocity.y > 320) {
+                                haptic.light();
+                                setIsHubOpen(false);
+                            }
+                        }}
+                        className="md:hidden fixed left-2.5 right-2.5 bottom-[calc(5.2rem+env(safe-area-inset-bottom,0px))] z-[110] max-w-[440px] mx-auto rounded-[2rem] bg-white/95 dark:bg-[#0d1424]/95 backdrop-blur-lg border border-slate-200/90 dark:border-white/14 shadow-[0_24px_60px_-15px_rgba(15,23,42,0.35)] dark:shadow-[0_24px_60px_-15px_rgba(0,0,0,0.85)] p-4 max-h-[76dvh] overflow-y-auto no-scrollbar will-change-transform touch-pan-y"
                     >
-                        <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/20 mx-auto mb-3.5" />
+                        <div className="w-11 h-1.5 rounded-full bg-slate-300/90 dark:bg-white/25 mx-auto mb-3.5 cursor-grab active:cursor-grabbing" />
 
                         {/* Identity + Quick Theme Switch */}
                         <div className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50/90 dark:bg-white/[0.04] border border-slate-200/70 dark:border-white/10 mb-3.5">
@@ -576,43 +626,55 @@ export default function Navbar({ isDark, setIsDark, toggleChatList }: { isDark: 
 
         {/* ADAPTIVE MOBILE BOTTOM NAVIGATION DOCK (iOS & ANDROID, EXCLUDED ON PC >= 768px) */}
         {userName && (
-            <div className="md:hidden fixed bottom-[max(0.55rem,env(safe-area-inset-bottom,0px))] left-2.5 right-2.5 z-[105] pointer-events-none">
-                <div className="pointer-events-auto max-w-[440px] mx-auto flex items-center justify-between gap-0.5 px-1.5 py-1.5 rounded-[1.85rem] bg-white/92 dark:bg-[#0d1424]/92 backdrop-blur-2xl border border-slate-200/90 dark:border-white/12 shadow-[0_14px_38px_-10px_rgba(15,23,42,0.22)] dark:shadow-[0_18px_46px_-8px_rgba(0,0,0,0.75)] transition-all duration-300">
+            <div
+                className={`md:hidden fixed bottom-[max(0.55rem,env(safe-area-inset-bottom,0px))] left-2.5 right-2.5 z-[105] pointer-events-none transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    isKeyboardOpen ? "translate-y-24 opacity-0" : "translate-y-0 opacity-100"
+                }`}
+            >
+                <div className={`${isKeyboardOpen ? "pointer-events-none" : "pointer-events-auto"} max-w-[440px] mx-auto flex items-center justify-between gap-0.5 px-1.5 py-1.5 rounded-[1.85rem] bg-white/94 dark:bg-[#0d1424]/94 backdrop-blur-lg border border-slate-200/90 dark:border-white/14 shadow-[0_12px_36px_-10px_rgba(15,23,42,0.22),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_16px_44px_-8px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(255,255,255,0.12)] will-change-transform [transform:translateZ(0)]`}>
                     
                     <Link
                         href="/feed"
                         onClick={() => haptic.light()}
-                        className={`relative flex-1 min-w-0 flex flex-col items-center justify-center h-[52px] rounded-[1.35rem] transition-all duration-200 active:scale-95 ${
-                            router.pathname === "/feed" && !isHubOpen
-                                ? "bg-sky-500/12 dark:bg-sky-400/15 text-primary"
-                                : "text-muted-foreground hover:bg-foreground/5"
-                        }`}
+                        className="relative flex-1 min-w-0 flex flex-col items-center justify-center h-[52px] rounded-[1.35rem] active:scale-90 transition-transform duration-150"
                     >
-                        <LayoutGrid className={`w-[19px] h-[19px] transition-colors ${router.pathname === "/feed" && !isHubOpen ? "text-primary" : "text-muted-foreground"}`} />
-                        <span className={`text-[9.5px] sm:text-[10px] font-bold mt-1 leading-none truncate max-w-full px-0.5 ${router.pathname === "/feed" && !isHubOpen ? "text-primary" : "text-muted-foreground"}`}>Feed</span>
+                        {router.pathname === "/feed" && !isHubOpen && (
+                            <motion.span
+                                layoutId="mobileDockActivePill"
+                                transition={{ type: "spring", stiffness: 520, damping: 36 }}
+                                className="absolute inset-0 rounded-[1.35rem] bg-sky-500/14 dark:bg-sky-400/16 border border-sky-500/20 dark:border-sky-400/20"
+                            />
+                        )}
+                        <LayoutGrid className={`relative z-10 w-[19px] h-[19px] transition-all duration-200 ${router.pathname === "/feed" && !isHubOpen ? "text-sky-600 dark:text-sky-400 -translate-y-0.5 scale-105" : "text-muted-foreground"}`} />
+                        <span className={`relative z-10 text-[9.5px] sm:text-[10px] font-bold mt-1 leading-none truncate max-w-full px-0.5 transition-colors ${router.pathname === "/feed" && !isHubOpen ? "text-sky-600 dark:text-sky-400 font-extrabold" : "text-muted-foreground"}`}>Feed</span>
+                        {router.pathname === "/feed" && !isHubOpen && <span className="relative z-10 w-1 h-1 rounded-full bg-sky-500 mt-0.5" />}
                     </Link>
 
                     <Link
                         href="/explore"
                         onClick={() => haptic.light()}
-                        className={`relative flex-1 min-w-0 flex flex-col items-center justify-center h-[52px] rounded-[1.35rem] transition-all duration-200 active:scale-95 ${
-                            router.pathname === "/explore" && !isHubOpen
-                                ? "bg-sky-500/12 dark:bg-sky-400/15 text-primary"
-                                : "text-muted-foreground hover:bg-foreground/5"
-                        }`}
+                        className="relative flex-1 min-w-0 flex flex-col items-center justify-center h-[52px] rounded-[1.35rem] active:scale-90 transition-transform duration-150"
                     >
-                        <Compass className={`w-[19px] h-[19px] transition-colors ${router.pathname === "/explore" && !isHubOpen ? "text-primary" : "text-muted-foreground"}`} />
-                        <span className={`text-[9.5px] sm:text-[10px] font-bold mt-1 leading-none truncate max-w-full px-0.5 ${router.pathname === "/explore" && !isHubOpen ? "text-primary" : "text-muted-foreground"}`}>Explore</span>
+                        {router.pathname === "/explore" && !isHubOpen && (
+                            <motion.span
+                                layoutId="mobileDockActivePill"
+                                transition={{ type: "spring", stiffness: 520, damping: 36 }}
+                                className="absolute inset-0 rounded-[1.35rem] bg-sky-500/14 dark:bg-sky-400/16 border border-sky-500/20 dark:border-sky-400/20"
+                            />
+                        )}
+                        <Compass className={`relative z-10 w-[19px] h-[19px] transition-all duration-200 ${router.pathname === "/explore" && !isHubOpen ? "text-sky-600 dark:text-sky-400 -translate-y-0.5 scale-105" : "text-muted-foreground"}`} />
+                        <span className={`relative z-10 text-[9.5px] sm:text-[10px] font-bold mt-1 leading-none truncate max-w-full px-0.5 transition-colors ${router.pathname === "/explore" && !isHubOpen ? "text-sky-600 dark:text-sky-400 font-extrabold" : "text-muted-foreground"}`}>Explore</span>
+                        {router.pathname === "/explore" && !isHubOpen && <span className="relative z-10 w-1 h-1 rounded-full bg-sky-500 mt-0.5" />}
                     </Link>
 
                     <button
                         type="button"
                         onClick={() => {
-                            haptic.light();
+                            haptic.medium();
                             setIsHubOpen(false);
                             toggleChatList();
                         }}
-                        className="relative flex-1 min-w-0 flex flex-col items-center justify-center h-[52px] mx-0.5 rounded-[1.4rem] bg-gradient-to-tr from-sky-500 via-cyan-500 to-indigo-600 text-white shadow-lg shadow-sky-500/30 transition-all duration-200 active:scale-95"
+                        className="relative flex-1 min-w-0 flex flex-col items-center justify-center h-[52px] mx-0.5 rounded-[1.35rem] bg-gradient-to-tr from-sky-500 via-cyan-500 to-indigo-600 text-white shadow-[0_8px_20px_-4px_rgba(14,165,233,0.45),inset_0_1px_0_rgba(255,255,255,0.35)] transition-transform duration-150 active:scale-90"
                         aria-label="Open Swap Hub Chats"
                     >
                         <span className="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-emerald-300 ring-2 ring-sky-500 animate-pulse" />
@@ -623,28 +685,36 @@ export default function Navbar({ isDark, setIsDark, toggleChatList }: { isDark: 
                     <Link
                         href="/games"
                         onClick={() => { haptic.light(); setIsHubOpen(false); }}
-                        className={`relative flex-1 min-w-0 flex flex-col items-center justify-center h-[52px] rounded-[1.35rem] transition-all duration-200 active:scale-95 ${
-                            router.pathname === "/games" && !isHubOpen
-                                ? "bg-amber-500/15 dark:bg-amber-400/15 text-amber-600 dark:text-amber-400"
-                                : "text-muted-foreground hover:bg-foreground/5"
-                        }`}
+                        className="relative flex-1 min-w-0 flex flex-col items-center justify-center h-[52px] rounded-[1.35rem] active:scale-90 transition-transform duration-150"
                         aria-label="Mini-Games Arcade"
                     >
-                        <Gamepad2 className={`w-[19px] h-[19px] transition-colors ${router.pathname === "/games" && !isHubOpen ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"}`} />
-                        <span className={`text-[9.5px] sm:text-[10px] font-bold mt-1 leading-none truncate max-w-full px-0.5 ${router.pathname === "/games" && !isHubOpen ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"}`}>Games</span>
+                        {router.pathname === "/games" && !isHubOpen && (
+                            <motion.span
+                                layoutId="mobileDockActivePill"
+                                transition={{ type: "spring", stiffness: 520, damping: 36 }}
+                                className="absolute inset-0 rounded-[1.35rem] bg-amber-500/15 dark:bg-amber-400/16 border border-amber-500/25"
+                            />
+                        )}
+                        <Gamepad2 className={`relative z-10 w-[19px] h-[19px] transition-all duration-200 ${router.pathname === "/games" && !isHubOpen ? "text-amber-600 dark:text-amber-400 -translate-y-0.5 scale-105" : "text-muted-foreground"}`} />
+                        <span className={`relative z-10 text-[9.5px] sm:text-[10px] font-bold mt-1 leading-none truncate max-w-full px-0.5 transition-colors ${router.pathname === "/games" && !isHubOpen ? "text-amber-600 dark:text-amber-400 font-extrabold" : "text-muted-foreground"}`}>Games</span>
+                        {router.pathname === "/games" && !isHubOpen && <span className="relative z-10 w-1 h-1 rounded-full bg-amber-500 mt-0.5" />}
                     </Link>
 
                     <Link
                         href="/network"
                         onClick={() => haptic.light()}
-                        className={`relative flex-1 min-w-0 flex flex-col items-center justify-center h-[52px] rounded-[1.35rem] transition-all duration-200 active:scale-95 ${
-                            router.pathname === "/network" && !isHubOpen
-                                ? "bg-sky-500/12 dark:bg-sky-400/15 text-primary"
-                                : "text-muted-foreground hover:bg-foreground/5"
-                        }`}
+                        className="relative flex-1 min-w-0 flex flex-col items-center justify-center h-[52px] rounded-[1.35rem] active:scale-90 transition-transform duration-150"
                     >
-                        <Users className={`w-[19px] h-[19px] transition-colors ${router.pathname === "/network" && !isHubOpen ? "text-primary" : "text-muted-foreground"}`} />
-                        <span className={`text-[9.5px] sm:text-[10px] font-bold mt-1 leading-none truncate max-w-full px-0.5 ${router.pathname === "/network" && !isHubOpen ? "text-primary" : "text-muted-foreground"}`}>Network</span>
+                        {router.pathname === "/network" && !isHubOpen && (
+                            <motion.span
+                                layoutId="mobileDockActivePill"
+                                transition={{ type: "spring", stiffness: 520, damping: 36 }}
+                                className="absolute inset-0 rounded-[1.35rem] bg-sky-500/14 dark:bg-sky-400/16 border border-sky-500/20 dark:border-sky-400/20"
+                            />
+                        )}
+                        <Users className={`relative z-10 w-[19px] h-[19px] transition-all duration-200 ${router.pathname === "/network" && !isHubOpen ? "text-sky-600 dark:text-sky-400 -translate-y-0.5 scale-105" : "text-muted-foreground"}`} />
+                        <span className={`relative z-10 text-[9.5px] sm:text-[10px] font-bold mt-1 leading-none truncate max-w-full px-0.5 transition-colors ${router.pathname === "/network" && !isHubOpen ? "text-sky-600 dark:text-sky-400 font-extrabold" : "text-muted-foreground"}`}>Network</span>
+                        {router.pathname === "/network" && !isHubOpen && <span className="relative z-10 w-1 h-1 rounded-full bg-sky-500 mt-0.5" />}
                     </Link>
 
                     <button
@@ -655,21 +725,25 @@ export default function Navbar({ isDark, setIsDark, toggleChatList }: { isDark: 
                             setIsDropdownOpen(false);
                             setIsHubOpen((prev) => !prev);
                         }}
-                        className={`relative flex-1 min-w-0 flex flex-col items-center justify-center h-[52px] rounded-[1.35rem] transition-all duration-200 active:scale-95 ${
-                            isHubOpen || isHubRoute
-                                ? "bg-sky-500/12 dark:bg-sky-400/15 text-primary"
-                                : "text-muted-foreground hover:bg-foreground/5"
-                        }`}
+                        className="relative flex-1 min-w-0 flex flex-col items-center justify-center h-[52px] rounded-[1.35rem] active:scale-90 transition-transform duration-150"
                         aria-label="Open Mobile Hub Menu"
                     >
-                        {isHubOpen ? (
-                            <X className="w-[19px] h-[19px] text-primary" />
-                        ) : (
-                            <Sparkles className={`w-[19px] h-[19px] transition-colors ${isHubRoute ? "text-primary" : "text-muted-foreground"}`} />
+                        {(isHubOpen || isHubRoute) && (
+                            <motion.span
+                                layoutId="mobileDockActivePill"
+                                transition={{ type: "spring", stiffness: 520, damping: 36 }}
+                                className="absolute inset-0 rounded-[1.35rem] bg-sky-500/14 dark:bg-sky-400/16 border border-sky-500/20 dark:border-sky-400/20"
+                            />
                         )}
-                        <span className={`text-[9.5px] sm:text-[10px] font-bold mt-1 leading-none truncate max-w-full px-0.5 ${isHubOpen || isHubRoute ? "text-primary" : "text-muted-foreground"}`}>
+                        {isHubOpen ? (
+                            <X className="relative z-10 w-[19px] h-[19px] text-sky-600 dark:text-sky-400 -translate-y-0.5" />
+                        ) : (
+                            <Sparkles className={`relative z-10 w-[19px] h-[19px] transition-all duration-200 ${isHubRoute ? "text-sky-600 dark:text-sky-400 -translate-y-0.5 scale-105" : "text-muted-foreground"}`} />
+                        )}
+                        <span className={`relative z-10 text-[9.5px] sm:text-[10px] font-bold mt-1 leading-none truncate max-w-full px-0.5 transition-colors ${isHubOpen || isHubRoute ? "text-sky-600 dark:text-sky-400 font-extrabold" : "text-muted-foreground"}`}>
                             {isHubOpen ? "Close" : "Hub"}
                         </span>
+                        {(isHubOpen || isHubRoute) && <span className="relative z-10 w-1 h-1 rounded-full bg-sky-500 mt-0.5" />}
                     </button>
 
                 </div>

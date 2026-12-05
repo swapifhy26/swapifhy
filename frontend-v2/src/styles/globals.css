@@ -44,7 +44,7 @@
     
     html {
         /* scroll-behavior: smooth removed for faster native scrolling */
-        @apply bg-background text-foreground antialiased selection:bg-primary/40 selection:text-white transition-colors duration-500;
+        @apply bg-background text-foreground antialiased selection:bg-primary/40 selection:text-white transition-colors duration-200;
         text-rendering: optimizeLegibility;
     }
 
@@ -189,6 +189,8 @@ html, body {
     html {
         -webkit-text-size-adjust: 100%;
         text-size-adjust: 100%;
+        scroll-padding-top: calc(4.25rem + env(safe-area-inset-top, 0px));
+        scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
     }
     input, textarea, select {
         font-size: 16px !important;
@@ -196,9 +198,14 @@ html, body {
     button, a, [role="button"] {
         touch-action: manipulation;
     }
-    .glass-elite {
+    .glass-elite,
+    .glass-liquid,
+    .glass-dock {
         backdrop-filter: blur(8px);
         -webkit-backdrop-filter: blur(8px);
+    }
+    .performance-card {
+        contain: layout style;
     }
 }
 

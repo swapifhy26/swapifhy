@@ -120,7 +120,7 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
     }, [isDark]);
 
     return (
-        <div className="min-h-screen w-full relative bg-background text-foreground selection:bg-primary/40 selection:text-white font-sans antialiased overflow-x-clip transition-colors duration-500">
+        <div className="min-h-screen w-full relative bg-background text-foreground selection:bg-primary/40 selection:text-white font-sans antialiased overflow-x-clip transition-colors duration-200">
             <Head>
                 <title>Swapifhy | Learn with people. Not from them.</title>
                 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
@@ -140,23 +140,29 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
 
             <main className="relative z-10 w-full min-w-0 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] md:pb-0">
                 {!mounted && <Loader />}
-                <div className="relative w-full min-w-0">
+                <motion.div
+                    key={router.pathname}
+                    initial={{ opacity: 0.92, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                    className="relative w-full min-w-0"
+                >
                     {children}
-                </div>
+                </motion.div>
             </main>
 
             {/* UNIFIED WHATSAPP WEB (PC) + WHATSAPP MOBILE CHAT WORKSPACE */}
             <AnimatePresence>
                 {isChatHubOpen && (
                     <div className="fixed inset-0 z-[200] flex items-center justify-center md:p-5 lg:p-8">
-                        {/* Clean Full-Viewport Dimmed Backdrop (dims Navbar underneath cleanly on PC) */}
+                        {/* Clean Full-Viewport Dimmed Backdrop (blur only on PC to keep mobile 120fps) */}
                         <motion.div
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
                             exit={{ opacity: 0 }}
-                            transition={{ duration: 0.18 }}
+                            transition={{ duration: 0.16 }}
                             onClick={closeChatHub}
-                            className="fixed inset-0 bg-slate-950/60 backdrop-blur-[3px]"
+                            className="fixed inset-0 bg-slate-950/60 md:backdrop-blur-[3px]"
                         />
 
                         {/* Unified Responsive Shell */}

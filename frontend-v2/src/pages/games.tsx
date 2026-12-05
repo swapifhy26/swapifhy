@@ -438,15 +438,22 @@ export default function GamesArcadePage() {
                                         key={game.id}
                                         type="button"
                                         onClick={() => handleSelectGame(game.id)}
-                                        className={`group relative text-left rounded-2xl p-3 sm:p-3.5 border transition-all duration-200 active:scale-[0.985] ${
+                                        className={`group relative overflow-hidden text-left rounded-2xl p-3 sm:p-3.5 border transition-all duration-200 active:scale-[0.985] ${
                                             isSelected
                                                 ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-transparent shadow-lg shadow-slate-900/15 dark:shadow-black/40"
                                                 : "bg-slate-50/90 dark:bg-white/[0.03] border-slate-200/80 dark:border-white/10 hover:border-sky-400/50 dark:hover:border-sky-400/40"
                                         }`}
                                     >
+                                        {isSelected && (
+                                            <motion.span
+                                                layoutId="activeGameAccentBar"
+                                                transition={{ type: "spring", stiffness: 500, damping: 36 }}
+                                                className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${game.gradient}`}
+                                            />
+                                        )}
                                         <div className="flex items-center justify-between gap-2">
                                             <div
-                                                className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br ${game.gradient} text-white flex items-center justify-center shadow-sm shrink-0`}
+                                                className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br ${game.gradient} text-white flex items-center justify-center shadow-sm shrink-0 group-hover:scale-105 transition-transform duration-200`}
                                             >
                                                 {game.icon}
                                             </div>

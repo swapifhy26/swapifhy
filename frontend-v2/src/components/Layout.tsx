@@ -148,15 +148,15 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
             {/* UNIFIED WHATSAPP WEB (PC) + WHATSAPP MOBILE CHAT WORKSPACE */}
             <AnimatePresence>
                 {isChatHubOpen && (
-                    <div className="fixed inset-0 z-[200] flex items-center justify-center md:p-4 lg:p-6">
-                        {/* Click-outside backdrop on desktop */}
+                    <div className="fixed inset-0 z-[200] flex items-center justify-center md:p-5 lg:p-8">
+                        {/* Clean Full-Viewport Dimmed Backdrop (dims Navbar underneath cleanly on PC) */}
                         <motion.div
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
                             exit={{ opacity: 0 }}
                             transition={{ duration: 0.18 }}
                             onClick={closeChatHub}
-                            className="fixed inset-0 bg-slate-950/45"
+                            className="fixed inset-0 bg-slate-950/60 backdrop-blur-[3px]"
                         />
 
                         {/* Unified Responsive Shell */}
@@ -165,7 +165,7 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
                             animate={{ opacity: 1, scale: 1, y: 0 }}
                             exit={{ opacity: 0, scale: 0.985, y: 8 }}
                             transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                            className="relative z-10 w-full h-[100dvh] md:h-[min(86vh,820px)] md:max-w-[1280px] md:rounded-[24px] overflow-hidden border-0 md:border border-slate-200/90 dark:border-white/12 bg-white dark:bg-[#0b141a] shadow-[0_32px_90px_-20px_rgba(15,23,42,0.45)] flex"
+                            className="relative z-10 w-full h-[100dvh] md:h-[min(86vh,820px)] md:max-w-[1260px] mx-auto md:rounded-[24px] overflow-hidden border-0 md:border border-slate-200/90 dark:border-white/15 bg-white dark:bg-[#0b141a] shadow-[0_32px_90px_-20px_rgba(15,23,42,0.5)] flex"
                         >
                             {/* LEFT PANE: Persistent Conversation Sidebar (always visible on PC, base layer on mobile) */}
                             <div

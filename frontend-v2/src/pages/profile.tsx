@@ -884,7 +884,10 @@ export default function ProfilePage() {
                     {/* HERO LINKEDIN-STYLE PROFILE CARD */}
                     <section className="rounded-3xl bg-white dark:bg-slate-900/80 border border-slate-200/90 dark:border-white/10 shadow-sm overflow-hidden">
                         {/* Customizable Cover Banner */}
-                        <div className={`relative h-36 sm:h-48 md:h-56 w-full bg-gradient-to-r ${activeTheme.gradient} overflow-hidden`}>
+                        <div
+                            className="relative h-36 sm:h-48 md:h-56 w-full overflow-hidden"
+                            style={{ background: activeTheme.gradient }}
+                        >
                             {resolvedCoverImg && (
                                 <img
                                     src={resolvedCoverImg}
@@ -1761,7 +1764,8 @@ export default function ProfilePage() {
                                                     key={theme.id}
                                                     type="button"
                                                     onClick={() => handleQuickThemeSelect(theme.id)}
-                                                    className={`group relative h-14 rounded-xl overflow-hidden bg-gradient-to-br ${theme.gradient} border-2 transition-all cursor-pointer ${
+                                                    style={{ background: theme.gradient }}
+                                                    className={`group relative h-14 rounded-xl overflow-hidden border-2 transition-all cursor-pointer ${
                                                         isSelected
                                                             ? "border-slate-900 dark:border-white scale-[1.02] shadow-md"
                                                             : "border-transparent hover:border-slate-300 dark:hover:border-white/30"
@@ -1836,7 +1840,10 @@ export default function ProfilePage() {
                             <form onSubmit={handleSaveProfile} className="overflow-y-auto p-5 sm:p-6 space-y-5 flex-1">
                                 {/* Live Cover & Avatar Preview */}
                                 <div className="rounded-2xl border border-slate-200 dark:border-white/10 overflow-hidden">
-                                    <div className={`relative h-28 bg-gradient-to-r ${getCoverTheme(formCoverTheme).gradient}`}>
+                                    <div
+                                        className="relative h-28"
+                                        style={{ background: getCoverTheme(formCoverTheme).gradient }}
+                                    >
                                         {(resolveMediaUrl(formCoverImageUrl) || getCoverTheme(formCoverTheme).imageUrl) && (
                                             <img
                                                 src={resolveMediaUrl(formCoverImageUrl) || getCoverTheme(formCoverTheme).imageUrl}
@@ -1929,7 +1936,8 @@ export default function ProfilePage() {
                                                     setFormCoverTheme(t.id);
                                                     setFormCoverImageUrl("");
                                                 }}
-                                                className={`h-11 rounded-xl bg-gradient-to-r ${t.gradient} relative overflow-hidden border-2 transition-all cursor-pointer ${
+                                                style={{ background: t.gradient }}
+                                                className={`h-11 rounded-xl relative overflow-hidden border-2 transition-all cursor-pointer ${
                                                     !formCoverImageUrl && formCoverTheme === t.id
                                                         ? "border-slate-900 dark:border-white scale-[1.03]"
                                                         : "border-transparent"

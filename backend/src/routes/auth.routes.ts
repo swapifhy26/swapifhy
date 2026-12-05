@@ -4,6 +4,7 @@ import prisma from '../prisma';
 
 import { Router, Request, Response, NextFunction } from 'express';
 import { register, login, joinWaitlist } from '../controllers/auth.controller';
+import { beginPasskeyLogin, verifyPasskeyLogin } from '../controllers/passkey.controller';
 
 
 const router  = Router();
@@ -72,6 +73,8 @@ router.get('/status', async (req: Request, res: Response) => {
 router.post('/register', checkPlatformControls, register);
 router.post('/login',    checkPlatformControls, login);
 router.post('/waitlist', checkPlatformControls, joinWaitlist);
+router.post('/passkey/login/options', checkPlatformControls, beginPasskeyLogin);
+router.post('/passkey/login/verify',  checkPlatformControls, verifyPasskeyLogin);
 
 
 // "?"? PUBLIC ACTIONS "?"?

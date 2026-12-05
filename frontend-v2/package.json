@@ -9,6 +9,7 @@
     "lint": "next lint"
   },
   "dependencies": {
+    "@simplewebauthn/browser": "^14.0.0",
     "canvas-confetti": "^1.9.4",
     "clsx": "^2.1.1",
     "emoji-picker-react": "^4.19.1",

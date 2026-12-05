@@ -70,6 +70,7 @@ model User {
   comments       Comment[]
   likes          Like[]
   supportTickets SupportTicket[]
+  passkeys       Passkey[]
 }
 
 model Follow {
@@ -341,4 +342,35 @@ model SupportTicket {
   createdAt DateTime @default(now())
 
   user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
+
+model Passkey {
+  id           String    @id @default(uuid())
+  userId       String
+  credentialId String    @unique
+  publicKey    Bytes
+  counter      Int       @default(0)
+  deviceType   String    @default("singleDevice")
+  backedUp     Boolean   @default(false)
+  transports   String?
+  friendlyName String?
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model PasskeyChallenge {
+  id        String   @id @default(uuid())
+  challenge String   @unique
+  userId    String?
+  type      String
+  rpId      String
+  origin    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
 }

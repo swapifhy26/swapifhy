@@ -7,11 +7,21 @@ import { JWT_SECRET } from '../config/env';
 
 
 
+const normalizeEmail = (raw: unknown): string => String(raw || '').trim().toLowerCase();
+
 export const joinWaitlist = async (req: Request, res: Response): Promise<void> => {
     try {
-        const { email } = req.body;
+        const email = normalizeEmail(req.body?.email);
         if (!email || !email.includes('@')) {
             res.status(400).json({ error: "A valid email is required" });
+            return;
+        }
+
+        const existing = await prisma.waitlist.findFirst({
+            where: { email: { equals: email, mode: 'insensitive' } }
+        });
+        if (existing) {
+            res.status(409).json({ error: "This email is already on the waitlist!" });
             return;
         }
 
@@ -39,14 +49,17 @@ export const register = async (req: Request, res: Response): Promise<void> => {
             return;
         }
 
-        const { email, name, password, bio, hobbies, teach, learn } = req.body;
+        const { name, password, bio, hobbies, teach, learn } = req.body;
+        const email = normalizeEmail(req.body?.email);
 
         if (!email || !name || !password) {
             res.status(400).json({ error: "Email, name, and password are required" });
             return;
         }
 
-        const existingUser = await prisma.user.findUnique({ where: { email } });
+        const existingUser = await prisma.user.findFirst({
+            where: { email: { equals: email, mode: 'insensitive' } }
+        });
         if (existingUser) {
             res.status(409).json({ error: "User already exists with this email" });
             return;
@@ -56,18 +69,18 @@ export const register = async (req: Request, res: Response): Promise<void> => {
         const passwordHash = await bcrypt.hash(password, salt);
 
         const newUser = await prisma.user.create({
-            data: { email, name, passwordHash, bio, hobbies }
+            data: { email, name: String(name).trim(), passwordHash, bio, hobbies }
         });
 
         if (teach || learn) {
             const processSkills = async (userId: string, skillsString: string, type: 'TEACH' | 'LEARN') => {
                 if (!skillsString) return;
                 const skillNames = skillsString.split(',').map(s => s.trim().toLowerCase()).filter(s => s !== "");
-                for (const name of skillNames) {
+                for (const skillName of skillNames) {
                     const skill = await prisma.skill.upsert({
-                        where: { name },
+                        where: { name: skillName },
                         update: {},
-                        create: { name, category: "General" }
+                        create: { name: skillName, category: "General" }
                     });
                     if (type === 'TEACH') {
                         await prisma.skillTeaching.create({ data: { userId, skillId: skill.id, level: "Intermediate" } });
@@ -95,16 +108,25 @@ export const register = async (req: Request, res: Response): Promise<void> => {
 
 export const login = async (req: Request, res: Response): Promise<void> => {
     try {
-        const { email, password } = req.body;
+        const { password } = req.body;
+        const email = normalizeEmail(req.body?.email);
 
         if (!email || !password) {
             res.status(400).json({ error: "Email and password are required" });
             return;
         }
 
-        const user = await prisma.user.findUnique({ where: { email } });
+        // Case-insensitive lookup handles legacy accounts stored with mixed casing seamlessly
+        const user = await prisma.user.findFirst({
+            where: { email: { equals: email, mode: 'insensitive' } }
+        });
         if (!user) {
             res.status(401).json({ error: "Invalid credentials" });
+            return;
+        }
+
+        if (user.isBanned) {
+            res.status(403).json({ error: "This account has been suspended." });
             return;
         }
 

@@ -13,8 +13,8 @@ const clean = (data: any, keyName: string = ''): any => {
     }
 
     if (typeof data === 'string') {
-        // Unescape basic characters that sanitize-html might over-encode, but strip tags.
-        return sanitizeHtml(data, sanitizeOptions);
+        // Strip HTML tags while preserving normal ampersands in skill names (e.g. "AI & ML")
+        return sanitizeHtml(data, sanitizeOptions).replace(/&amp;/g, '&');
     }
     
     if (Array.isArray(data)) {

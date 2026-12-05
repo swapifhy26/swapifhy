@@ -132,7 +132,23 @@ export const ChatListPanel = ({ onClose, onSelectChat, embedded = false, activeS
             });
             const data = await res.json();
             if (Array.isArray(data.matches)) {
-                setPeers(data.matches.slice(0, 60));
+                let myId = "";
+                try {
+                    myId = JSON.parse(localStorage.getItem("swapifhy_user") || "{}").id || "";
+                } catch {}
+                const seenIds = new Set<string>();
+                const seenNames = new Set<string>();
+                const uniquePeers: QuickPeer[] = [];
+                for (const p of data.matches) {
+                    if (!p?.id || p.id === myId || seenIds.has(p.id)) continue;
+                    const normName = String(p.name || "").trim().toLowerCase();
+                    if (normName && seenNames.has(normName)) continue;
+                    seenIds.add(p.id);
+                    if (normName) seenNames.add(normName);
+                    uniquePeers.push(p);
+                    if (uniquePeers.length >= 60) break;
+                }
+                setPeers(uniquePeers);
             }
         } catch (err) {
             console.error("Failed to fetch peers", err);
@@ -278,7 +294,8 @@ export const ChatListPanel = ({ onClose, onSelectChat, embedded = false, activeS
                             <button
                                 type="button"
                                 onClick={onClose}
-                                className="p-2 hover:bg-slate-200/70 dark:hover:bg-white/10 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer"
+                                className={`p-2 hover:bg-slate-200/70 dark:hover:bg-white/10 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer ${embedded ? "md:hidden" : ""}`}
+                                aria-label="Close chats"
                             >
                                 <X className="w-5 h-5" />
                             </button>

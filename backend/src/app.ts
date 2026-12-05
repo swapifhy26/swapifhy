@@ -68,10 +68,10 @@ const limiter = rateLimit({
 });
 app.use('/api/', limiter);
 
-// Much stricter limit on credential endpoints (login/register brute-force)
+// Much stricter limit on credential endpoints (login/register/passkey brute-force)
 const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 20,
+    max: 60,
     message: { error: "Too many attempts, please try again later." }
 });
 app.use('/api/auth', authLimiter);

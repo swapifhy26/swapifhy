@@ -725,23 +725,29 @@ export default function SwapFeed() {
                                         exit={{ height: 0, opacity: 0 }}
                                         className="overflow-hidden mt-3"
                                     >
-                                        <div className="p-3 rounded-2xl bg-foreground/[0.03] border border-border grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                                            {FEATURED_POST_VISUALS.map(v => (
-                                                <button
-                                                    key={v.id}
-                                                    type="button"
-                                                    onClick={() => useStarterPrompt(v)}
-                                                    className="group rounded-xl overflow-hidden border border-border hover:border-primary/50 bg-surface text-left transition-all"
-                                                >
-                                                    <div className="h-16 w-full overflow-hidden">
-                                                        <img src={v.url} alt={v.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
-                                                    </div>
-                                                    <div className="p-2">
-                                                        <div className="text-[11px] font-bold text-foreground truncate">{v.title}</div>
-                                                        <div className="text-[9px] text-muted-foreground truncate">{v.subtitle}</div>
-                                                    </div>
-                                                </button>
-                                            ))}
+                                        <div className="p-3.5 rounded-2xl bg-foreground/[0.03] border border-border space-y-2.5">
+                                            <div className="flex items-center justify-between px-1">
+                                                <span className="text-[11px] font-bold text-foreground">Choose a Post Template ({FEATURED_POST_VISUALS.length} styles)</span>
+                                                <span className="text-[10px] text-muted-foreground">Auto-fills starter text</span>
+                                            </div>
+                                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 max-h-[260px] overflow-y-auto pr-0.5">
+                                                {FEATURED_POST_VISUALS.map(v => (
+                                                    <button
+                                                        key={v.id}
+                                                        type="button"
+                                                        onClick={() => useStarterPrompt(v)}
+                                                        className="group rounded-xl overflow-hidden border border-border hover:border-primary/50 bg-surface text-left transition-all cursor-pointer"
+                                                    >
+                                                        <div className="h-14 w-full overflow-hidden">
+                                                            <img src={v.url} alt={v.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                                                        </div>
+                                                        <div className="p-2">
+                                                            <div className="text-[11px] font-bold text-foreground truncate">{v.title}</div>
+                                                            <div className="text-[9px] text-muted-foreground truncate">{v.subtitle}</div>
+                                                        </div>
+                                                    </button>
+                                                ))}
+                                            </div>
                                         </div>
                                     </motion.div>
                                 )}

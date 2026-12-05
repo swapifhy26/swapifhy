@@ -14,9 +14,18 @@ import {
     HelpCircle,
     Mail,
     HeartHandshake,
-    ChevronDown
+    ChevronDown,
+    FingerprintPattern,
+    KeyRound,
+    ShieldCheck
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import {
+    startAuthentication,
+    startRegistration,
+    browserSupportsWebAuthn,
+    platformAuthenticatorIsAvailable
+} from "@simplewebauthn/browser";
 import { API_URL } from "../lib/api";
 
 const APPLE_EASE = [0.22, 1, 0.36, 1] as const;
@@ -45,13 +54,31 @@ const LIVE_PAIR_DEMOS = [
     }
 ];
 
+function detectDevicePasskeyName(): string {
+    if (typeof navigator === "undefined") return "My Device Passkey";
+    const ua = navigator.userAgent;
+    if (/iPhone|iPad|iPod/i.test(ua)) return "iPhone / iPad Face ID";
+    if (/Android/i.test(ua)) return "Android Fingerprint";
+    if (/Mac/i.test(ua)) return "Mac Touch ID";
+    if (/Windows/i.test(ua)) return "Windows Hello";
+    return "Device Passkey";
+}
+
 export default function Auth() {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
+    const [passkeyLoading, setPasskeyLoading] = useState(false);
     const [rememberMe, setRememberMe] = useState(false);
+
+    // WebAuthn Passkey capabilities & post-login quick setup prompt
+    const [supportsPasskeys, setSupportsPasskeys] = useState(false);
+    const [supportsBiometrics, setSupportsBiometrics] = useState(false);
+    const [postLoginEnroll, setPostLoginEnroll] = useState<{ token: string; redirectTo: string; email: string } | null>(null);
+    const [enrollingPasskey, setEnrollingPasskey] = useState(false);
+    const [enrollNotice, setEnrollNotice] = useState("");
 
     // Interactive UI enhancements (lightweight GPU transitions)
     const [activePairIdx, setActivePairIdx] = useState(0);
@@ -76,6 +103,14 @@ export default function Auth() {
             // Storage unavailable
         }
 
+        const supported = browserSupportsWebAuthn();
+        setSupportsPasskeys(supported);
+        if (supported) {
+            platformAuthenticatorIsAvailable()
+                .then(avail => setSupportsBiometrics(avail))
+                .catch(() => setSupportsBiometrics(false));
+        }
+
         const checkPlatformStatus = async () => {
             try {
                 const res = await fetch(`${API_URL}/api/auth/status`);
@@ -91,14 +126,77 @@ export default function Auth() {
         checkPlatformStatus();
     }, []);
 
+    const resolvePostLoginRoute = async (token: string): Promise<string> => {
+        try {
+            const profRes = await fetch(`${API_URL}/api/user/profile`, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            const prof = await profRes.json();
+            const hasSkills = (prof?.user?.teachSkills?.length || 0) > 0 || (prof?.user?.learnSkills?.length || 0) > 0;
+            return hasSkills ? "/feed" : "/onboarding";
+        } catch {
+            return "/feed";
+        }
+    };
+
+    const handlePasskeySignIn = async () => {
+        if (!supportsPasskeys || passkeyLoading || loading) return;
+        setError("");
+        setPasskeyLoading(true);
+        try {
+            const optRes = await fetch(`${API_URL}/api/auth/passkey/login/options`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email: email.trim().toLowerCase() || undefined })
+            });
+            const optData = await optRes.json();
+            if (!optRes.ok || !optData.options) {
+                throw new Error(optData.error || "Unable to start passkey sign-in.");
+            }
+
+            const assertion = await startAuthentication({ optionsJSON: optData.options });
+
+            const verifyRes = await fetch(`${API_URL}/api/auth/passkey/login/verify`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    challengeId: optData.challengeId,
+                    response: assertion
+                })
+            });
+            const verifyData = await verifyRes.json();
+            if (!verifyRes.ok) {
+                throw new Error(verifyData.message || verifyData.error || "Passkey sign-in failed.");
+            }
+
+            localStorage.setItem("swapifhy_token", verifyData.token);
+            localStorage.setItem("swapifhy_user", JSON.stringify(verifyData.user));
+            if (verifyData.user?.email) {
+                localStorage.setItem("swapifhy_saved_email", verifyData.user.email);
+            }
+            const nextRoute = await resolvePostLoginRoute(verifyData.token);
+            router.push(nextRoute);
+        } catch (err: any) {
+            if (err?.name === "NotAllowedError") {
+                setError("Biometric prompt cancelled. Tap Passkey again or sign in with your email below.");
+            } else {
+                setError(err?.message || "No passkey linked yet — sign in once with email to enable Fingerprint / Passkey.");
+            }
+        } finally {
+            setPasskeyLoading(false);
+        }
+    };
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError("");
         setLoading(true);
 
+        const normalizedEmail = email.trim().toLowerCase();
+
         try {
-            if (rememberMe && email.trim()) {
-                localStorage.setItem("swapifhy_saved_email", email.trim());
+            if (rememberMe && normalizedEmail) {
+                localStorage.setItem("swapifhy_saved_email", normalizedEmail);
             } else {
                 localStorage.removeItem("swapifhy_saved_email");
             }
@@ -108,7 +206,7 @@ export default function Auth() {
             const res = await fetch(`${API_URL}/api/auth/login`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ email, password })
+                body: JSON.stringify({ email: normalizedEmail, password })
             });
 
             const data = await res.json();
@@ -116,15 +214,29 @@ export default function Auth() {
             if (res.ok) {
                 localStorage.setItem("swapifhy_token", data.token);
                 localStorage.setItem("swapifhy_user", JSON.stringify(data.user));
+                const nextRoute = await resolvePostLoginRoute(data.token);
+
+                // If browser supports platform biometrics and they haven't dismissed quick setup for this email, offer 1-tap setup
+                let offerEnroll = false;
                 try {
-                    const profRes = await fetch(`${API_URL}/api/user/profile`, {
-                        headers: { Authorization: `Bearer ${data.token}` }
-                    });
-                    const prof = await profRes.json();
-                    const hasSkills = (prof?.user?.teachSkills?.length || 0) > 0 || (prof?.user?.learnSkills?.length || 0) > 0;
-                    router.push(hasSkills ? "/feed" : "/onboarding");
-                } catch {
-                    router.push("/feed");
+                    const skipped = localStorage.getItem(`swapifhy_pk_skip_${normalizedEmail}`) === "1";
+                    if (supportsPasskeys && supportsBiometrics && !skipped) {
+                        const pkRes = await fetch(`${API_URL}/api/user/passkeys`, {
+                            headers: { Authorization: `Bearer ${data.token}` }
+                        });
+                        if (pkRes.ok) {
+                            const pkData = await pkRes.json();
+                            if (Array.isArray(pkData.passkeys) && pkData.passkeys.length === 0) {
+                                offerEnroll = true;
+                            }
+                        }
+                    }
+                } catch {}
+
+                if (offerEnroll) {
+                    setPostLoginEnroll({ token: data.token, redirectTo: nextRoute, email: normalizedEmail });
+                } else {
+                    router.push(nextRoute);
                 }
             } else {
                 setError(data.message || data.error || "Invalid credentials. Please double-check your email and password.");
@@ -134,6 +246,54 @@ export default function Auth() {
             setError("Connection error. Please try again.");
         } finally {
             setLoading(false);
+        }
+    };
+
+    const handleQuickEnrollPasskey = async () => {
+        if (!postLoginEnroll || enrollingPasskey) return;
+        setEnrollingPasskey(true);
+        setEnrollNotice("");
+        try {
+            const optRes = await fetch(`${API_URL}/api/user/passkeys/register/options`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${postLoginEnroll.token}`
+                }
+            });
+            const optData = await optRes.json();
+            if (!optRes.ok || !optData.options) {
+                throw new Error(optData.error || "Could not prepare passkey setup.");
+            }
+
+            const attestation = await startRegistration({ optionsJSON: optData.options });
+
+            const verifyRes = await fetch(`${API_URL}/api/user/passkeys/register/verify`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${postLoginEnroll.token}`
+                },
+                body: JSON.stringify({
+                    challengeId: optData.challengeId,
+                    response: attestation,
+                    friendlyName: detectDevicePasskeyName()
+                })
+            });
+            const verifyData = await verifyRes.json();
+            if (!verifyRes.ok) {
+                throw new Error(verifyData.error || "Failed to save passkey.");
+            }
+
+            router.push(postLoginEnroll.redirectTo);
+        } catch (err: any) {
+            if (err?.name === "NotAllowedError") {
+                setEnrollNotice("Setup cancelled — you can enable Passkey anytime in Settings.");
+            } else {
+                setEnrollNotice(err?.message || "Could not add passkey right now. Redirecting...");
+            }
+        } finally {
+            setEnrollingPasskey(false);
         }
     };
 
@@ -171,12 +331,72 @@ export default function Auth() {
     // ── RENDER B: APPLE-INSPIRED SPLIT AUTH WORKSPACE ──
     return (
         <div className="min-h-screen w-full bg-background flex flex-col lg:flex-row font-sans overflow-x-clip">
+            {/* Optional 1-Tap Passkey Enrollment Modal After Password Login */}
+            <AnimatePresence>
+                {postLoginEnroll && (
+                    <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        className="fixed inset-0 z-[150] bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4"
+                    >
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.95, y: 12 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={{ opacity: 0, scale: 0.96, y: 8 }}
+                            transition={{ duration: 0.24, ease: APPLE_EASE }}
+                            className="w-full max-w-md rounded-[28px] bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-white/12 p-7 shadow-2xl space-y-5 text-center"
+                        >
+                            <div className="w-16 h-16 rounded-3xl bg-gradient-to-tr from-sky-500 to-indigo-600 text-white flex items-center justify-center mx-auto shadow-lg shadow-sky-500/25">
+                                <FingerprintPattern className="w-8 h-8" />
+                            </div>
+                            <div className="space-y-1.5">
+                                <h3 className="text-xl font-heading font-extrabold text-slate-950 dark:text-white">
+                                    Skip typing your password next time
+                                </h3>
+                                <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                                    Save a Passkey for <span className="font-semibold text-slate-800 dark:text-slate-200">{postLoginEnroll.email}</span> so you can unlock Swapifhy in 1 tap with Fingerprint, Face ID, or Windows Hello.
+                                </p>
+                            </div>
+
+                            {enrollNotice && (
+                                <p className="text-xs font-medium text-amber-600 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 rounded-xl px-3 py-2">
+                                    {enrollNotice}
+                                </p>
+                            )}
+
+                            <div className="space-y-2.5 pt-1">
+                                <button
+                                    type="button"
+                                    onClick={handleQuickEnrollPasskey}
+                                    disabled={enrollingPasskey}
+                                    className="w-full h-12 rounded-2xl bg-slate-950 dark:bg-white text-white dark:text-slate-950 text-sm font-semibold shadow-lg hover:bg-slate-800 dark:hover:bg-slate-100 transition-all inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                                >
+                                    <ShieldCheck className="w-4 h-4 text-emerald-400 dark:text-emerald-600" />
+                                    <span>{enrollingPasskey ? "Waiting for device prompt..." : "Enable Passkey / Fingerprint"}</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        try {
+                                            localStorage.setItem(`swapifhy_pk_skip_${postLoginEnroll.email}`, "1");
+                                        } catch {}
+                                        router.push(postLoginEnroll.redirectTo);
+                                    }}
+                                    className="w-full py-2.5 rounded-xl text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+                                >
+                                    Not now · Continue to Swapifhy
+                                </button>
+                            </div>
+                        </motion.div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+
             {/* ── LEFT EDITORIAL & INTERACTIVE SHOWCASE PANEL (DESKTOP) ── */}
             <div className="hidden lg:flex w-[44%] relative bg-slate-50/90 dark:bg-[#090f1d] flex-col justify-between p-10 xl:p-12 border-r border-slate-200/80 dark:border-white/10 overflow-hidden">
-                {/* Zero-cost CSS Studio Glow (zero GPU blur frame drops) */}
                 <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_15%_15%,rgba(56,189,248,0.14),transparent_45%),radial-gradient(circle_at_85%_85%,rgba(99,102,241,0.12),transparent_48%)]" />
 
-                {/* Top Brand Mark */}
                 <div className="relative z-10 flex items-center justify-between">
                     <Link href="/" className="flex items-center gap-3 group">
                         <div className="w-10 h-10 rounded-2xl border border-slate-200 dark:border-white/12 bg-white dark:bg-white/[0.06] flex items-center justify-center p-1.5 shadow-xs group-hover:scale-105 transition-transform">
@@ -197,7 +417,6 @@ export default function Auth() {
                     </span>
                 </div>
 
-                {/* Center Copy + Interactive Live Skill Match Card */}
                 <div className="relative z-10 flex-1 flex flex-col justify-center py-8 max-w-md">
                     <motion.div
                         initial={{ opacity: 0, y: 14 }}
@@ -218,7 +437,7 @@ export default function Auth() {
                         </h1>
 
                         <p className="text-sm xl:text-[15px] text-slate-600 dark:text-slate-400 leading-relaxed mb-7">
-                            Trade skills 1-on-1 with real builders, chat instantly inside Swap Hub, and level up together.
+                            Trade skills 1-on-1 with real builders, chat seamlessly in Swap Hub, and sign in effortlessly with Passkey biometrics.
                         </p>
                     </motion.div>
 
@@ -278,7 +497,7 @@ export default function Auth() {
                         <div className="mt-4 pt-3.5 border-t border-slate-200/70 dark:border-white/8 grid grid-cols-2 gap-2 text-xs text-slate-600 dark:text-slate-300">
                             <div className="flex items-center gap-1.5">
                                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                                <span className="truncate">350+ early members</span>
+                                <span className="truncate">Passkey &amp; Touch ID ready</span>
                             </div>
                             <div className="flex items-center gap-1.5">
                                 <CheckCircle2 className="w-3.5 h-3.5 text-sky-500 shrink-0" />
@@ -288,7 +507,6 @@ export default function Auth() {
                     </motion.div>
                 </div>
 
-                {/* Bottom Trust Bar */}
                 <div className="relative z-10 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                     <span className="inline-flex items-center gap-1.5">
                         <Lock className="w-3.5 h-3.5" /> Your data stays private &amp; encrypted
@@ -297,7 +515,7 @@ export default function Auth() {
                 </div>
             </div>
 
-            {/* ── RIGHT PANEL (CLEAN FORM + MOBILE FRIENDLY) ── */}
+            {/* ── RIGHT PANEL (PASSKEY FIRST + CASE-INSENSITIVE LOGIN) ── */}
             <div className="w-full lg:w-[56%] min-h-screen flex flex-col justify-between px-4 sm:px-8 md:px-12 py-5 md:py-8 pt-[max(1.1rem,env(safe-area-inset-top,0px))] pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] relative">
                 {/* Clean Top Bar */}
                 <div className="w-full max-w-[440px] lg:max-w-xl mx-auto flex items-center justify-between gap-3">
@@ -329,7 +547,7 @@ export default function Auth() {
                     <motion.div
                         initial={{ opacity: 0, y: 12 }}
                         animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.38, ease: APPLE_EASE }}
+                        transition={{ duration: 0.36, ease: APPLE_EASE }}
                         className="w-full max-w-[420px]"
                     >
                         {/* Active Session Quick Continue Banner */}
@@ -348,18 +566,18 @@ export default function Auth() {
                         )}
 
                         <div className="rounded-[28px] bg-white/95 dark:bg-[#0f172a]/92 border border-slate-200/90 dark:border-white/10 p-6 sm:p-8 shadow-[0_24px_60px_-24px_rgba(15,23,42,0.12)] dark:shadow-[0_24px_60px_-20px_rgba(0,0,0,0.65)]">
-                            <div className="mb-6">
+                            <div className="mb-5">
                                 <h2 className="text-2xl sm:text-[1.65rem] font-heading font-extrabold tracking-tight text-slate-950 dark:text-white">
                                     Welcome back
                                 </h2>
                                 <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-                                    Sign in to continue swapping skills
+                                    Unlock with your Passkey / Fingerprint or email
                                 </p>
                             </div>
 
                             {/* Registration-closed notice */}
                             {!allowRegistrations && (
-                                <div className="mb-5 flex items-start gap-2.5 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 rounded-2xl p-3.5 text-amber-800 dark:text-amber-300 text-xs">
+                                <div className="mb-4 flex items-start gap-2.5 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 rounded-2xl p-3.5 text-amber-800 dark:text-amber-300 text-xs">
                                     <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
                                     <div>
                                         <span className="font-bold block">New registrations paused</span>
@@ -368,19 +586,60 @@ export default function Auth() {
                                 </div>
                             )}
 
+                            {/* 1-TAP BIOMETRIC / PASSKEY BUTTON */}
+                            {supportsPasskeys && (
+                                <div className="mb-5">
+                                    <button
+                                        type="button"
+                                        onClick={handlePasskeySignIn}
+                                        disabled={passkeyLoading || loading}
+                                        className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-sky-500/12 via-cyan-500/10 to-indigo-500/12 dark:from-sky-500/20 dark:via-cyan-500/15 dark:to-indigo-500/20 border border-sky-300/80 dark:border-sky-400/30 hover:border-sky-400 dark:hover:border-sky-400/60 text-slate-900 dark:text-white flex items-center justify-between gap-3 transition-all active:scale-[0.99] cursor-pointer disabled:opacity-60 group shadow-2xs"
+                                    >
+                                        <div className="flex items-center gap-3 min-w-0 text-left">
+                                            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-sky-500 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-sky-500/20">
+                                                <FingerprintPattern className="w-5 h-5" />
+                                            </div>
+                                            <div className="min-w-0">
+                                                <p className="text-sm font-bold leading-tight truncate">
+                                                    {passkeyLoading ? "Waiting for biometrics..." : "Sign in with Passkey / Fingerprint"}
+                                                </p>
+                                                <p className="text-[11px] text-slate-500 dark:text-slate-300 truncate mt-0.5">
+                                                    Touch ID, Face ID, Fingerprint or Windows Hello
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <KeyRound className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                                    </button>
+
+                                    <div className="relative flex items-center justify-center my-4">
+                                        <span className="w-full h-px bg-slate-200/80 dark:bg-white/10" />
+                                        <span className="px-3 text-[11px] font-semibold text-slate-400 dark:text-slate-500 bg-white dark:bg-[#0f172a] whitespace-nowrap">
+                                            or continue with email
+                                        </span>
+                                        <span className="w-full h-px bg-slate-200/80 dark:bg-white/10" />
+                                    </div>
+                                </div>
+                            )}
+
                             <form onSubmit={handleSubmit} className="space-y-4">
-                                {/* Email */}
+                                {/* Email (Case-insensitive normalized) */}
                                 <div className="space-y-1.5">
-                                    <label htmlFor="auth-email" className="block text-xs font-semibold text-slate-600 dark:text-slate-300 pl-1">
-                                        Email address
-                                    </label>
+                                    <div className="flex items-center justify-between px-1">
+                                        <label htmlFor="auth-email" className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                                            Email address
+                                        </label>
+                                        <span className="text-[10px] font-medium text-slate-400">Not case-sensitive</span>
+                                    </div>
                                     <input
                                         id="auth-email"
                                         value={email}
                                         onChange={(e) => setEmail(e.target.value)}
                                         type="email"
-                                        autoComplete="email"
-                                        placeholder="you@example.com"
+                                        autoComplete="username webauthn"
+                                        autoCapitalize="none"
+                                        autoCorrect="off"
+                                        spellCheck={false}
+                                        placeholder="you@gmail.com"
                                         required
                                         className="w-full bg-slate-50/80 dark:bg-white/[0.04] text-slate-950 dark:text-white border border-slate-200 dark:border-white/10 rounded-2xl py-3 px-4 text-sm placeholder:text-slate-400 focus:outline-none focus:bg-white dark:focus:bg-slate-900 focus:border-sky-500 focus:ring-4 focus:ring-sky-500/10 transition-all"
                                     />
@@ -397,7 +656,7 @@ export default function Auth() {
                                             value={password}
                                             onChange={(e) => setPassword(e.target.value)}
                                             type={showPassword ? "text" : "password"}
-                                            autoComplete="current-password"
+                                            autoComplete="current-password webauthn"
                                             placeholder="Enter your password"
                                             required
                                             className="w-full bg-slate-50/80 dark:bg-white/[0.04] text-slate-950 dark:text-white border border-slate-200 dark:border-white/10 rounded-2xl py-3 px-4 pr-11 text-sm placeholder:text-slate-400 focus:outline-none focus:bg-white dark:focus:bg-slate-900 focus:border-sky-500 focus:ring-4 focus:ring-sky-500/10 transition-all"
@@ -445,7 +704,7 @@ export default function Auth() {
                                 <div className="space-y-2.5 pt-1">
                                     <button
                                         type="submit"
-                                        disabled={loading}
+                                        disabled={loading || passkeyLoading}
                                         className="w-full h-12 rounded-2xl bg-slate-950 dark:bg-white text-white dark:text-slate-950 text-sm font-semibold shadow-[0_12px_28px_-10px_rgba(15,23,42,0.4)] hover:bg-slate-800 dark:hover:bg-slate-100 active:scale-[0.99] transition-all disabled:opacity-50 inline-flex items-center justify-center gap-2 cursor-pointer"
                                     >
                                         <span>{loading ? "Signing in…" : "Sign in"}</span>
@@ -466,12 +725,12 @@ export default function Auth() {
 
                             <p className="text-center text-[11px] text-slate-400 dark:text-slate-500 mt-5">
                                 {allowRegistrations
-                                    ? "Accounts are invite-based during Open Beta."
+                                    ? "Once signed in, add a Passkey in Settings for 1-tap fingerprint sign-in."
                                     : "Public registration is currently closed."}
                             </p>
                         </div>
 
-                        {/* Quiet, Minimal Apple-Style Help Accordion (replaces loud banner) */}
+                        {/* Quiet Support Accordion */}
                         <div className="mt-4 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white/75 dark:bg-white/[0.03] px-4 py-3">
                             <button
                                 type="button"
@@ -496,7 +755,7 @@ export default function Auth() {
                                     >
                                         <div className="pt-3 mt-3 border-t border-slate-200/70 dark:border-white/8 space-y-2.5 text-xs text-slate-500 dark:text-slate-400">
                                             <p>
-                                                Reset issues or invalid credentials? Raise a quick request or email support (<span className="font-medium text-slate-700 dark:text-slate-200">Anwesha Ganji &amp; Ishani Sharma</span>).
+                                                Reset issues or account help? Contact our support team (<span className="font-medium text-slate-700 dark:text-slate-200">Anwesha Ganji &amp; Ishani Sharma</span>).
                                             </p>
                                             <div className="flex flex-wrap items-center gap-2">
                                                 <Link
@@ -521,7 +780,6 @@ export default function Auth() {
                     </motion.div>
                 </div>
 
-                {/* Bottom subtle mobile trust text */}
                 <p className="text-center lg:hidden text-[11px] text-slate-400">
                     Your data stays private · Swapifhy Open Beta
                 </p>

@@ -27,7 +27,7 @@ import {
     startRegistration,
     browserSupportsWebAuthn
 } from "@simplewebauthn/browser";
-import { API_URL } from "../lib/api";
+import { API_URL, parseApiResponse } from "../lib/api";
 import { COVER_THEMES, getCoverTheme, cleanDisplayText, resolveMediaUrl } from "../lib/profileThemes";
 
 interface RegisteredPasskey {
@@ -306,7 +306,7 @@ export default function Settings() {
                     Authorization: `Bearer ${token}`
                 }
             });
-            const optData = await optRes.json();
+            const optData = await parseApiResponse(optRes);
             if (!optRes.ok || !optData.options) {
                 throw new Error(optData.error || "Unable to prepare passkey registration.");
             }
@@ -325,7 +325,7 @@ export default function Settings() {
                     friendlyName: passkeyLabel.trim() || detectDevicePasskeyName()
                 })
             });
-            const verifyData = await verifyRes.json();
+            const verifyData = await parseApiResponse(verifyRes);
             if (!verifyRes.ok) {
                 throw new Error(verifyData.error || "Failed to save passkey.");
             }
@@ -384,7 +384,7 @@ export default function Settings() {
             });
 
             if (res.ok) {
-                const updated = await res.json();
+                const updated = await parseApiResponse(res);
                 try {
                     const existing = JSON.parse(localStorage.getItem("swapifhy_user") || "{}");
                     localStorage.setItem("swapifhy_user", JSON.stringify({ ...existing, ...(updated.user || {}) }));
@@ -418,7 +418,7 @@ export default function Settings() {
                 headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
                 body: JSON.stringify({ currentPassword, newPassword })
             });
-            const data = await res.json();
+            const data = await parseApiResponse(res);
             if (res.ok) {
                 setPwMessage("Password updated successfully.");
                 setCurrentPassword("");
@@ -427,8 +427,8 @@ export default function Settings() {
             } else {
                 setPwError(data.error || "Failed to update password.");
             }
-        } catch {
-            setPwError("Connection error. Try again.");
+        } catch (err: any) {
+            setPwError(err?.message || "Connection error. Try again.");
         } finally {
             setPwSaving(false);
         }

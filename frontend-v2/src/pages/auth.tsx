@@ -26,7 +26,7 @@ import {
     browserSupportsWebAuthn,
     platformAuthenticatorIsAvailable
 } from "@simplewebauthn/browser";
-import { API_URL } from "../lib/api";
+import { API_URL, parseApiResponse } from "../lib/api";
 
 const APPLE_EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -131,7 +131,7 @@ export default function Auth() {
             const profRes = await fetch(`${API_URL}/api/user/profile`, {
                 headers: { Authorization: `Bearer ${token}` }
             });
-            const prof = await profRes.json();
+            const prof = await parseApiResponse(profRes);
             const hasSkills = (prof?.user?.teachSkills?.length || 0) > 0 || (prof?.user?.learnSkills?.length || 0) > 0;
             return hasSkills ? "/feed" : "/onboarding";
         } catch {
@@ -149,7 +149,7 @@ export default function Auth() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ email: email.trim().toLowerCase() || undefined })
             });
-            const optData = await optRes.json();
+            const optData = await parseApiResponse(optRes);
             if (!optRes.ok || !optData.options) {
                 throw new Error(optData.error || "Unable to start passkey sign-in.");
             }
@@ -164,7 +164,7 @@ export default function Auth() {
                     response: assertion
                 })
             });
-            const verifyData = await verifyRes.json();
+            const verifyData = await parseApiResponse(verifyRes);
             if (!verifyRes.ok) {
                 throw new Error(verifyData.message || verifyData.error || "Passkey sign-in failed.");
             }
@@ -178,7 +178,7 @@ export default function Auth() {
             router.push(nextRoute);
         } catch (err: any) {
             if (err?.name === "NotAllowedError") {
-                setError("Biometric prompt cancelled. Tap Passkey again or sign in with your email below.");
+                setError("Biometric prompt cancelled or no passkey saved on this device yet. Tap Passkey again or sign in with your email below.");
             } else {
                 setError(err?.message || "No passkey linked yet — sign in once with email to enable Fingerprint / Passkey.");
             }
@@ -209,7 +209,7 @@ export default function Auth() {
                 body: JSON.stringify({ email: normalizedEmail, password })
             });
 
-            const data = await res.json();
+            const data = await parseApiResponse(res);
 
             if (res.ok) {
                 localStorage.setItem("swapifhy_token", data.token);
@@ -225,7 +225,7 @@ export default function Auth() {
                             headers: { Authorization: `Bearer ${data.token}` }
                         });
                         if (pkRes.ok) {
-                            const pkData = await pkRes.json();
+                            const pkData = await parseApiResponse(pkRes);
                             if (Array.isArray(pkData.passkeys) && pkData.passkeys.length === 0) {
                                 offerEnroll = true;
                             }
@@ -242,8 +242,8 @@ export default function Auth() {
                 setError(data.message || data.error || "Invalid credentials. Please double-check your email and password.");
                 if (res.status === 503) setIsMaintenance(true);
             }
-        } catch {
-            setError("Connection error. Please try again.");
+        } catch (err: any) {
+            setError(err?.message || "Connection error. Please try again.");
         } finally {
             setLoading(false);
         }
@@ -261,7 +261,7 @@ export default function Auth() {
                     Authorization: `Bearer ${postLoginEnroll.token}`
                 }
             });
-            const optData = await optRes.json();
+            const optData = await parseApiResponse(optRes);
             if (!optRes.ok || !optData.options) {
                 throw new Error(optData.error || "Could not prepare passkey setup.");
             }
@@ -280,7 +280,7 @@ export default function Auth() {
                     friendlyName: detectDevicePasskeyName()
                 })
             });
-            const verifyData = await verifyRes.json();
+            const verifyData = await parseApiResponse(verifyRes);
             if (!verifyRes.ok) {
                 throw new Error(verifyData.error || "Failed to save passkey.");
             }

@@ -262,7 +262,7 @@ export default function Settings() {
     };
 
     return (
-        <div className="w-full min-h-screen bg-background relative overflow-x-clip pt-28 md:pt-32 pb-36 md:pb-40">
+        <div className="w-full min-h-screen bg-background relative overflow-x-clip pt-[calc(5rem+env(safe-area-inset-top,0px))] md:pt-32 pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] md:pb-40">
 
             {/* ── Delete Confirmation Modal ── */}
             <AnimatePresence>
@@ -271,7 +271,7 @@ export default function Settings() {
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
-                        className="fixed inset-0 z-50 flex items-center justify-center p-6"
+                        className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
                         style={{ backdropFilter: "blur(16px)", backgroundColor: "rgba(0,0,0,0.6)" }}
                     >
                         <motion.div
@@ -279,7 +279,7 @@ export default function Settings() {
                             animate={{ opacity: 1, scale: 1, y: 0 }}
                             exit={{ opacity: 0, scale: 0.9, y: 20 }}
                             transition={{ type: "spring", damping: 20 }}
-                            className="relative w-full max-w-md rounded-[2.5rem] p-10 border border-red-500/20 shadow-2xl"
+                            className="relative w-full max-w-md rounded-[2rem] sm:rounded-[2.5rem] p-6 sm:p-10 border border-red-500/20 shadow-2xl"
                             style={{
                                 background: "rgba(20, 10, 10, 0.85)",
                                 backdropFilter: "blur(32px)",

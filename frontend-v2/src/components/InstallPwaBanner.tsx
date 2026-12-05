@@ -90,7 +90,7 @@ export const InstallPwaBanner: React.FC = () => {
                     animate={{ y: 0, opacity: 1 }}
                     exit={{ y: 80, opacity: 0 }}
                     transition={{ type: "spring", damping: 24, stiffness: 260 }}
-                    className="md:hidden fixed top-3 left-3 right-3 z-[110]"
+                    className="md:hidden fixed bottom-[calc(5.1rem+env(safe-area-inset-bottom,0px))] left-3 right-3 z-[95]"
                 >
                     <div 
                         onClick={handleOpenModal}

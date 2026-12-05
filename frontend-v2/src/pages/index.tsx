@@ -175,11 +175,11 @@ export default function Home() {
     return (
         <div className="w-full overflow-x-clip flex flex-col items-center bg-background font-sans bg-grid transition-colors duration-500">
             {/* HERO SECTION */}
-            <section className="w-full max-w-7xl mx-auto px-5 sm:px-6 text-center mt-32 sm:mt-44 lg:mt-56 relative z-20 mb-28 sm:mb-40">
+            <section className="w-full max-w-7xl mx-auto px-4 sm:px-6 text-center mt-[calc(6rem+env(safe-area-inset-top,0px))] sm:mt-36 md:mt-44 lg:mt-56 relative z-20 mb-16 md:mb-40">
                 <motion.div
                     initial={{ opacity: 0, y: 15 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className="inline-flex items-center gap-3 px-6 sm:px-8 py-2.5 sm:py-3 rounded-full border border-border glass-elite text-primary font-tech text-[10px] uppercase tracking-[0.3em] sm:tracking-[0.6em] mb-10 sm:mb-16 shadow-2xl"
+                    className="inline-flex items-center gap-3 px-5 sm:px-8 py-2 sm:py-3 rounded-full border border-border glass-elite text-primary font-tech text-[10px] uppercase tracking-[0.25em] sm:tracking-[0.6em] mb-8 sm:mb-16 shadow-2xl"
                 >
                     <span className="w-2.5 h-2.5 rounded-full bg-primary animate-pulse" /> Status: Online
                 </motion.div>
@@ -188,7 +188,7 @@ export default function Home() {
                     initial={{ opacity: 0, y: 40 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.1, duration: 0.8, ease: "easeOut" }}
-                    className="text-4xl sm:text-5xl md:text-7xl font-heading font-black tracking-tight leading-[0.95] mb-8 sm:mb-10 text-foreground uppercase"
+                    className="text-3xl sm:text-5xl md:text-7xl font-heading font-black tracking-tight leading-[0.98] mb-6 sm:mb-10 text-foreground uppercase"
                 >
                     Learn <span className="text-secondary text-gradient-elite">alongside</span> peers.<br />
                     Not <span className="text-foreground">beneath</span> them.
@@ -198,7 +198,7 @@ export default function Home() {
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.3 }}
-                    className="text-base md:text-xl text-muted-foreground font-medium mb-10 sm:mb-12 max-w-2xl mx-auto leading-relaxed tracking-normal"
+                    className="text-sm sm:text-base md:text-xl text-muted-foreground font-medium mb-8 sm:mb-12 max-w-2xl mx-auto leading-relaxed tracking-normal"
                 >
                     Solitary learning is a thing of the past. Awkward outreach is over.<br />
                     <span className="text-foreground tracking-wide font-bold">Discover. Connect. Swap.</span>
@@ -212,18 +212,18 @@ export default function Home() {
                 >
                     <button
                         onClick={() => router.push("/auth")}
-                        className="btn-elite inline-flex items-center justify-center max-w-full text-xs sm:text-[13px] tracking-[0.2em] sm:tracking-[0.4em] px-8 py-5 sm:px-14 sm:py-7 rounded-full sm:rounded-[3rem] group overflow-hidden shadow-2xl"
+                        className="btn-elite inline-flex items-center justify-center max-w-full text-xs sm:text-[13px] tracking-[0.2em] sm:tracking-[0.4em] px-7 py-4 sm:px-14 sm:py-7 rounded-full sm:rounded-[3rem] group overflow-hidden shadow-2xl"
                     >
                         <span className="relative z-10 transition-transform group-hover:scale-105 inline-block font-tech font-black">REQUEST BETA ACCESS</span>
                         <ArrowRight className="w-5 h-5 sm:w-6 sm:h-6 ml-3 sm:ml-6 shrink-0 group-hover:translate-x-2 transition-transform" />
                         <div className="absolute inset-x-0 bottom-0 h-[100%] bg-primary/10 opacity-0 group-hover:opacity-100 transition-opacity" />
                     </button>
-                    <p className="mt-10 sm:mt-12 text-muted font-tech text-[10px] tracking-[0.35em] sm:tracking-[0.6em] uppercase opacity-40 font-bold">Community // Skill Swap Platform</p>
+                    <p className="mt-8 sm:mt-12 text-muted font-tech text-[10px] tracking-[0.3em] sm:tracking-[0.6em] uppercase opacity-40 font-bold">Community // Skill Swap Platform</p>
                 </motion.div>
             </section>
 
             {/* MARQUEE */}
-            <div className="w-full overflow-hidden py-8 sm:py-10 glass-elite border-y border-border relative z-20 shadow-xl mb-28 sm:mb-40 group">
+            <div className="w-full overflow-hidden py-6 sm:py-10 glass-elite border-y border-border relative z-20 shadow-xl mb-16 md:mb-40 group">
                 <motion.div
                     initial={{ x: 0 }}
                     animate={{ x: "-50%" }}
@@ -244,7 +244,7 @@ export default function Home() {
             </div>
 
             {/* ABOUT / METRICS SECTION */}
-            <section id="about" className="max-w-7xl w-full mx-auto px-6 mb-44 relative z-20">
+            <section id="about" className="max-w-7xl w-full mx-auto px-4 sm:px-6 mb-20 md:mb-44 relative z-20">
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
                     <div>
                         <div className="inline-flex items-center gap-3 px-6 py-2 rounded-full border border-border glass-elite text-accent font-tech text-[9px] uppercase tracking-[0.5em] mb-10 shadow-md backdrop-blur-3xl">
@@ -307,13 +307,13 @@ export default function Home() {
             </section>
 
             {/* FEATURES SECTION */}
-            <section id="features" className="max-w-7xl w-full mx-auto px-6 mb-48 relative z-20">
-                <div className="mb-14 text-center">
-                    <span className="text-accent font-tech font-black uppercase tracking-[0.6em] text-[10px] mb-5 block">✧ Platform Capabilities ✧</span>
+            <section id="features" className="max-w-7xl w-full mx-auto px-4 sm:px-6 mb-20 md:mb-48 relative z-20">
+                <div className="mb-10 md:mb-14 text-center">
+                    <span className="text-accent font-tech font-black uppercase tracking-[0.4em] md:tracking-[0.6em] text-[10px] mb-4 md:mb-5 block">✧ Platform Capabilities ✧</span>
                     <h2 className="text-3xl sm:text-4xl md:text-5xl font-heading font-black tracking-tight text-foreground uppercase leading-[0.95]">
                         Built for <span className="text-gradient-elite">Real Exchange.</span>
                     </h2>
-                    <p className="mt-4 text-base text-muted-foreground font-sans max-w-lg mx-auto leading-relaxed">
+                    <p className="mt-4 text-sm sm:text-base text-muted-foreground font-sans max-w-lg mx-auto leading-relaxed">
                         Every feature is designed around one idea — skills flow best between people who actually want to trade them.
                     </p>
                 </div>
@@ -322,7 +322,7 @@ export default function Home() {
                     <motion.div
                         initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
                         whileHover={{ y: -3 }}
-                        className="md:col-span-2 md:row-span-2 group relative rounded-3xl glass-elite p-10 flex flex-col justify-between cursor-default border border-border hover:border-primary/30 transition-all duration-500 overflow-hidden min-h-[320px]"
+                        className="md:col-span-2 md:row-span-2 group relative rounded-3xl glass-elite p-6 sm:p-10 flex flex-col justify-between cursor-default border border-border hover:border-primary/30 transition-all duration-500 overflow-hidden min-h-[240px] sm:min-h-[320px]"
                     >
                         <div className="absolute inset-0 bg-gradient-to-br from-primary/8 via-transparent to-secondary/5 opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none" />
                         <div>
@@ -405,12 +405,12 @@ export default function Home() {
             </section>
 
             {/* HOW IT WORKS */}
-            <section id="how-it-works" className="max-w-6xl w-full mx-auto px-6 mb-44 relative z-20">
-                <div className="text-center mb-28">
-                    <span className="text-secondary font-tech font-black uppercase tracking-[0.6em] text-[10px] mb-8 block">✧ Simple Steps ✧</span>
+            <section id="how-it-works" className="max-w-6xl w-full mx-auto px-4 sm:px-6 mb-20 md:mb-44 relative z-20">
+                <div className="text-center mb-12 md:mb-28">
+                    <span className="text-secondary font-tech font-black uppercase tracking-[0.4em] md:tracking-[0.6em] text-[10px] mb-4 md:mb-8 block">✧ Simple Steps ✧</span>
                     <h2 className="text-3xl sm:text-4xl md:text-5xl font-heading font-black tracking-tight text-foreground uppercase leading-[0.95]">How it <span className="text-gradient-elite">Works</span></h2>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-20 relative">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-10 md:gap-20 relative">
                     <div className="hidden md:block absolute top-[28%] left-0 w-full h-[1px] bg-border z-0" />
                     {[
                         { step: "0x01", title: "CREATE PROFILE", desc: "List your skills and what you want to learn from others." },
@@ -418,21 +418,21 @@ export default function Home() {
                         { step: "0x03", title: "START SWAPPING", desc: "Message your matches and start learning something new." }
                     ].map((s, i) => (
                         <div key={i} className="relative z-10 flex flex-col items-center text-center group">
-                            <div className="w-24 h-24 rounded-3xl glass-elite flex items-center justify-center font-tech font-black text-foreground text-lg mb-10 group-hover:scale-110 transition-all duration-500 shadow-xl relative overflow-hidden border border-border group-hover:border-primary/40">
+                            <div className="w-20 h-20 md:w-24 md:h-24 rounded-3xl glass-elite flex items-center justify-center font-tech font-black text-foreground text-base md:text-lg mb-5 md:mb-10 group-hover:scale-110 transition-all duration-500 shadow-xl relative overflow-hidden border border-border group-hover:border-primary/40">
                                 <span className="relative z-10">{s.step}</span>
                                 <div className="absolute inset-0 bg-gradient-to-br from-primary/10 to-secondary/10 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
                             </div>
-                            <h3 className="text-2xl font-heading font-black text-foreground mb-4 uppercase tracking-tight group-hover:text-primary transition-colors duration-300">{s.title}</h3>
-                            <p className="text-muted-foreground font-sans text-[15px] leading-relaxed max-w-[260px] mx-auto">{s.desc}</p>
+                            <h3 className="text-xl md:text-2xl font-heading font-black text-foreground mb-2.5 md:mb-4 uppercase tracking-tight group-hover:text-primary transition-colors duration-300">{s.title}</h3>
+                            <p className="text-muted-foreground font-sans text-sm md:text-[15px] leading-relaxed max-w-[260px] mx-auto">{s.desc}</p>
                         </div>
                     ))}
                 </div>
             </section>
 
             {/* ── TEAM SECTION with GlowCard ── */}
-            <section id="team" className="w-full max-w-7xl mx-auto px-6 py-40 relative z-20 border-t border-border/40">
-                <div className="mb-28 text-center flex flex-col items-center">
-                    <span className="text-primary font-tech font-black uppercase tracking-[0.8em] text-[10px] mb-8 block">✧ The Architect Collective ✧</span>
+            <section id="team" className="w-full max-w-7xl mx-auto px-4 sm:px-6 py-20 md:py-40 relative z-20 border-t border-border/40">
+                <div className="mb-14 md:mb-28 text-center flex flex-col items-center">
+                    <span className="text-primary font-tech font-black uppercase tracking-[0.45em] md:tracking-[0.8em] text-[10px] mb-5 md:mb-8 block">✧ The Architect Collective ✧</span>
                     <h2 className="text-3xl sm:text-4xl md:text-5xl font-heading font-black tracking-tighter text-foreground uppercase leading-none">
                         Core <span className="text-gradient-elite">Architects</span>
                     </h2>
@@ -451,7 +451,7 @@ export default function Home() {
                             >
                                 {/* ✅ GlowCard wraps each team card */}
                                 <GlowCard className="h-full">
-                                    <div className={`group p-8 rounded-[3.5rem] glass-elite transition-all duration-500 flex flex-col relative overflow-hidden h-full ${isFounder ? "lg:p-10" : ""}`}>
+                                    <div className={`group p-6 md:p-8 rounded-3xl md:rounded-[3.5rem] glass-elite transition-all duration-500 flex flex-col relative overflow-hidden h-full ${isFounder ? "lg:p-10" : ""}`}>
 
                                         {/* SOCIALS */}
                                         <div className="absolute top-5 right-5 flex items-center gap-2 z-30">
@@ -505,11 +505,11 @@ export default function Home() {
             </section>
 
             {/* FOOTER */}
-            <footer className="w-full bg-background relative z-10 pt-24 sm:pt-32 pb-12 border-t border-border overflow-x-clip">
+            <footer className="w-full bg-background relative z-10 pt-16 sm:pt-32 pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:pb-12 border-t border-border overflow-x-clip">
                 <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-[800px] h-[1px] bg-gradient-to-r from-transparent via-primary/50 to-transparent pointer-events-none" />
 
-                <div className="max-w-7xl mx-auto px-6">
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-16 lg:gap-24 mb-24">
+                <div className="max-w-7xl mx-auto px-4 sm:px-6">
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-10 md:gap-16 lg:gap-24 mb-12 md:mb-24">
 
                         {/* Brand + Inquiry Form */}
                         <div className="md:col-span-5 flex flex-col">

@@ -95,27 +95,27 @@ export default function HelpPage() {
     };
 
     return (
-        <div className="w-full min-h-screen bg-background relative overflow-x-clip pt-28 md:pt-32 pb-36 md:pb-24">
+        <div className="w-full min-h-screen bg-background relative overflow-x-clip pt-[calc(5rem+env(safe-area-inset-top,0px))] md:pt-32 pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] md:pb-24">
             <Head><title>Help & Support - Swapifhy</title></Head>
 
-            <div className="max-w-5xl mx-auto px-6 relative z-10">
-                <div className="text-center mb-12">
-                    <h1 className="text-4xl md:text-5xl font-heading font-black tracking-tight mb-4 flex items-center justify-center gap-3">
-                        <HelpCircle className="w-10 h-10 text-emerald-400" />
+            <div className="max-w-5xl mx-auto px-4 sm:px-6 relative z-10">
+                <div className="text-center mb-8 md:mb-12">
+                    <h1 className="text-3xl sm:text-4xl md:text-5xl font-heading font-black tracking-tight mb-4 flex items-center justify-center gap-3">
+                        <HelpCircle className="w-8 h-8 md:w-10 md:h-10 text-emerald-400" />
                         Help & Support
                     </h1>
-                    <p className="text-muted-foreground max-w-xl mx-auto">We're here to help you get the most out of your skill-swapping journey.</p>
+                    <p className="text-sm sm:text-base text-muted-foreground max-w-xl mx-auto">We're here to help you get the most out of your skill-swapping journey.</p>
                 </div>
 
                 {/* Tab Navigation */}
-                <div className="flex flex-wrap gap-4 justify-center mb-12">
-                    <button onClick={() => setActiveTab("FAQ")} className={`px-6 py-3 rounded-2xl font-bold transition-all ${activeTab === "FAQ" ? "bg-emerald-500 text-slate-900 shadow-[0_0_20px_rgba(16,185,129,0.3)] scale-105" : "bg-surface border border-border text-muted-foreground hover:bg-surface/80"}`}>
+                <div className="flex flex-wrap gap-2.5 sm:gap-4 justify-center mb-8 md:mb-12">
+                    <button onClick={() => setActiveTab("FAQ")} className={`px-4 py-2.5 sm:px-6 sm:py-3 rounded-2xl text-sm sm:text-base font-bold transition-all ${activeTab === "FAQ" ? "bg-emerald-500 text-slate-900 shadow-[0_0_20px_rgba(16,185,129,0.3)] scale-105" : "bg-surface border border-border text-muted-foreground hover:bg-surface/80"}`}>
                         Frequently Asked Questions
                     </button>
-                    <button onClick={() => setActiveTab("QUERY")} className={`px-6 py-3 rounded-2xl font-bold transition-all ${activeTab === "QUERY" ? "bg-blue-500 text-white shadow-[0_0_20px_rgba(59,130,246,0.3)] scale-105" : "bg-surface border border-border text-muted-foreground hover:bg-surface/80"}`}>
+                    <button onClick={() => setActiveTab("QUERY")} className={`px-4 py-2.5 sm:px-6 sm:py-3 rounded-2xl text-sm sm:text-base font-bold transition-all ${activeTab === "QUERY" ? "bg-blue-500 text-white shadow-[0_0_20px_rgba(59,130,246,0.3)] scale-105" : "bg-surface border border-border text-muted-foreground hover:bg-surface/80"}`}>
                         Raise a Query
                     </button>
-                    <button onClick={() => setActiveTab("BUG")} className={`px-6 py-3 rounded-2xl font-bold transition-all ${activeTab === "BUG" ? "bg-rose-500 text-white shadow-[0_0_20px_rgba(244,63,94,0.3)] scale-105" : "bg-surface border border-border text-muted-foreground hover:bg-surface/80"}`}>
+                    <button onClick={() => setActiveTab("BUG")} className={`px-4 py-2.5 sm:px-6 sm:py-3 rounded-2xl text-sm sm:text-base font-bold transition-all ${activeTab === "BUG" ? "bg-rose-500 text-white shadow-[0_0_20px_rgba(244,63,94,0.3)] scale-105" : "bg-surface border border-border text-muted-foreground hover:bg-surface/80"}`}>
                         Report a Bug / Feedback
                     </button>
                 </div>

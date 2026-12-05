@@ -160,25 +160,25 @@ export default function Dashboard() {
     return (
         <div className="w-full min-h-screen bg-background relative overflow-x-clip">
 
-            <motion.div initial={{ opacity: 0, scale: 0.99 }} animate={{ opacity: 1, scale: 1 }} className="w-full max-w-7xl mx-auto px-6 pb-36 md:pb-40 relative z-10 pt-24">
-                <div className="flex flex-col md:flex-row md:items-end justify-between gap-12 mb-32 relative z-10">
+            <motion.div initial={{ opacity: 0, scale: 0.99 }} animate={{ opacity: 1, scale: 1 }} className="w-full max-w-7xl mx-auto px-4 sm:px-6 pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] md:pb-40 relative z-10 pt-[calc(5rem+env(safe-area-inset-top,0px))] md:pt-24">
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 md:gap-12 mb-12 md:mb-32 relative z-10">
                     <div className="flex-1">
                         <div className="flex items-center gap-4 mb-4">
-                            <div className="px-3 py-1 bg-primary/10 border border-primary/30 rounded-lg text-primary text-[9px] font-black uppercase tracking-[0.5em] flex items-center gap-2"><div className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" /> // Identity Node Operational</div>
+                            <div className="px-3 py-1 bg-primary/10 border border-primary/30 rounded-lg text-primary text-[9px] font-black uppercase tracking-[0.35em] md:tracking-[0.5em] flex items-center gap-2"><div className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" /> // Identity Node Operational</div>
                         </div>
-                        <h1 className="text-4xl md:text-6xl font-heading font-black tracking-tighter text-foreground mb-6 uppercase italic leading-none">
+                        <h1 className="text-3xl sm:text-4xl md:text-6xl font-heading font-black tracking-tighter text-foreground mb-4 md:mb-6 uppercase italic leading-none">
                             MY <span className="text-gradient-elite font-tech">PROFILE</span>
                         </h1>
-                        <p className="text-muted-foreground text-sm max-w-xl font-medium tracking-tight leading-relaxed uppercase opacity-80">
+                        <p className="text-muted-foreground text-xs sm:text-sm max-w-xl font-medium tracking-tight leading-relaxed uppercase opacity-80">
                             Protocol Alpha V4.4 // Secure Identity Management Interface
                         </p>
                     </div>
-                    <div className="flex gap-6">
+                    <div className="flex flex-wrap sm:flex-nowrap gap-3 md:gap-6">
                         {[
                             { label: "Stability", val: "98%", color: "text-primary" },
                             { label: "Sync Rank", val: "#12", color: "text-secondary" }
                         ].map((s, i) => (
-                            <div key={i} className="px-10 py-8 rounded-[2.5rem] glass-card border-border flex flex-col items-center justify-center min-w-[160px] group hover:border-primary/20 transition-all">
+                            <div key={i} className="flex-1 sm:flex-none px-6 py-5 md:px-10 md:py-8 rounded-3xl md:rounded-[2.5rem] glass-card border-border flex flex-col items-center justify-center min-w-[130px] md:min-w-[160px] group hover:border-primary/20 transition-all">
                                 <span className={`text-4xl font-mono font-black ${s.color} group-hover:scale-110 transition-transform`}>{s.val}</span>
                                 <span className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.4em] mt-3 opacity-60">{s.label === "Stability" ? "SYNC RELIABILITY" : "GLOBAL STANDING"}</span>
                             </div>

@@ -463,7 +463,7 @@ export default function Explore() {
             : ["Python", "UI/UX", "Next.js", "Spanish", "Figma", "AI"].map(name => ({ name }));
 
     return (
-        <div className="w-full min-h-screen bg-slate-50/70 dark:bg-background relative overflow-x-clip pt-20 sm:pt-24 pb-32 md:pb-24">
+        <div className="w-full min-h-screen bg-slate-50/70 dark:bg-background relative overflow-x-clip pt-[calc(4.75rem+env(safe-area-inset-top,0px))] sm:pt-24 pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] md:pb-24">
             <Head>
                 <title>Explore Community & Mentors - Swapifhy</title>
             </Head>
@@ -475,7 +475,7 @@ export default function Explore() {
                         initial={{ opacity: 0, y: -20, scale: 0.92 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: -15 }}
-                        className="fixed top-20 sm:top-24 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white shadow-2xl flex items-center gap-3 border border-white/20"
+                        className="fixed top-[calc(4.5rem+env(safe-area-inset-top,0px))] sm:top-24 left-1/2 -translate-x-1/2 z-50 w-[min(90vw,360px)] sm:w-auto px-5 py-3 rounded-2xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white shadow-2xl flex items-center gap-3 border border-white/20"
                     >
                         <div className="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center font-black text-xs">
                             +{xpToast.amount}
@@ -548,25 +548,25 @@ export default function Explore() {
 
                         {/* Live Community Stats 2x2 Grid */}
                         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2.5 shrink-0">
-                            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 min-w-[130px]">
+                            <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 min-w-0 sm:min-w-[130px]">
                                 <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500 dark:text-slate-400">
                                     <Activity className="w-3.5 h-3.5 text-emerald-500" /> Active 7d
                                 </div>
                                 <p className="text-xl font-black text-slate-900 dark:text-white mt-0.5">{effectiveActiveWeek}</p>
                             </div>
-                            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 min-w-[130px]">
+                            <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 min-w-0 sm:min-w-[130px]">
                                 <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500 dark:text-slate-400">
                                     <HeartHandshake className="w-3.5 h-3.5 text-cyan-500" /> Active Swaps
                                 </div>
                                 <p className="text-xl font-black text-slate-900 dark:text-white mt-0.5">{networkStats.activeSwaps}</p>
                             </div>
-                            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 min-w-[130px]">
+                            <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 min-w-0 sm:min-w-[130px]">
                                 <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500 dark:text-slate-400">
                                     <TrendingUp className="w-3.5 h-3.5 text-indigo-500" /> Unique Skills
                                 </div>
                                 <p className="text-xl font-black text-slate-900 dark:text-white mt-0.5">{networkStats.uniqueSkillsCount}</p>
                             </div>
-                            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 min-w-[130px]">
+                            <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 min-w-0 sm:min-w-[130px]">
                                 <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500 dark:text-slate-400">
                                     <Sparkles className="w-3.5 h-3.5 text-amber-500" /> Your Matches
                                 </div>

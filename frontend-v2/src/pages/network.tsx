@@ -325,7 +325,7 @@ export default function SwapNetwork() {
     };
 
     return (
-        <div className="w-full min-h-screen bg-slate-50/70 dark:bg-background relative overflow-x-clip px-3 sm:px-6 pt-20 sm:pt-24 pb-32 md:pb-24">
+        <div className="w-full min-h-screen bg-slate-50/70 dark:bg-background relative overflow-x-clip px-3 sm:px-6 pt-[calc(4.75rem+env(safe-area-inset-top,0px))] sm:pt-24 pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] md:pb-24">
             <Head>
                 <title>My Network - Swapifhy</title>
             </Head>
@@ -337,7 +337,7 @@ export default function SwapNetwork() {
                         initial={{ opacity: 0, y: 16 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: 10 }}
-                        className="fixed bottom-24 sm:bottom-8 right-4 sm:right-8 z-50 px-4 py-3 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs sm:text-sm font-bold shadow-xl flex items-center gap-2"
+                        className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:bottom-8 left-4 right-4 sm:left-auto sm:right-8 z-50 px-4 py-3 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs sm:text-sm font-bold shadow-xl flex items-center gap-2"
                     >
                         <Sparkles className="w-4 h-4 text-emerald-400 dark:text-emerald-600" />
                         <span>{toastMsg}</span>

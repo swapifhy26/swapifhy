@@ -584,7 +584,7 @@ export const ChatPanel = ({ swapId, onClose, onBackToHub, currentUserId: propUse
                     }`}
                 >
                     {/* WHATSAPP-STYLE TOP HEADER */}
-                    <div className="px-3 sm:px-5 py-3 border-b border-slate-200 dark:border-white/10 flex items-center justify-between bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-md">
+                    <div className="px-3 sm:px-5 pt-[max(0.75rem,env(safe-area-inset-top,0px))] sm:pt-3 pb-3 border-b border-slate-200 dark:border-white/10 flex items-center justify-between bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-md">
                         <div className="flex items-center gap-2 min-w-0">
                             {onBackToHub && (
                                 <button

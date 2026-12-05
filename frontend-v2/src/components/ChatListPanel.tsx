@@ -233,7 +233,7 @@ export const ChatListPanel = ({ onClose, onSelectChat }: ChatListPanelProps) => 
                     className="relative z-10 h-[100dvh] w-full sm:w-[410px] bg-white dark:bg-slate-950 border-l border-slate-200 dark:border-white/10 flex flex-col shadow-2xl overflow-hidden"
                 >
                     {/* Header */}
-                    <div className="px-5 py-4 border-b border-slate-200/80 dark:border-white/10 flex items-center justify-between bg-slate-50/80 dark:bg-white/[0.02]">
+                    <div className="px-4 sm:px-5 pt-[max(1rem,env(safe-area-inset-top,0px))] sm:pt-4 pb-3.5 sm:pb-4 border-b border-slate-200/80 dark:border-white/10 flex items-center justify-between bg-slate-50/80 dark:bg-white/[0.02]">
                         <div className="flex items-center gap-3">
                             {showNewChat ? (
                                 <button
@@ -615,7 +615,7 @@ export const ChatListPanel = ({ onClose, onSelectChat }: ChatListPanelProps) => 
                     </div>
 
                     {/* Footer */}
-                    <div className="px-5 py-3 border-t border-slate-200/80 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.02] flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                    <div className="px-4 sm:px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] sm:pb-3 border-t border-slate-200/80 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.02] flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
                         <Link href="/explore" onClick={onClose} className="font-bold hover:text-emerald-600 transition-colors">
                             Explore Directory →
                         </Link>

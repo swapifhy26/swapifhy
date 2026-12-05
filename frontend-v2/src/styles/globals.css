@@ -184,15 +184,33 @@ html, body {
     -webkit-overflow-scrolling: touch;
 }
 
-/* Prevent iOS Safari input auto-zoom which shifts horizontal screen borders */
+/* Prevent iOS Safari input auto-zoom & enhance iOS/Android native touch feel (mobile only, PC untouched) */
 @media screen and (max-width: 767px) {
+    html {
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+    }
     input, textarea, select {
         font-size: 16px !important;
+    }
+    button, a, [role="button"] {
+        touch-action: manipulation;
     }
     .glass-elite {
         backdrop-filter: blur(8px);
         -webkit-backdrop-filter: blur(8px);
     }
+}
+
+/* Hide scrollbars cleanly on horizontal chip strips (Android Chrome / iOS Safari) */
+.no-scrollbar,
+.scrollbar-none {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar,
+.scrollbar-none::-webkit-scrollbar {
+    display: none;
 }
 
 /* Ambient color background - Zero-cost GPU radial gradients (replaces expensive SVG/CSS blurs) */

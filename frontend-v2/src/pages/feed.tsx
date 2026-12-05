@@ -364,8 +364,8 @@ export default function SwapFeed() {
     };
 
     return (
-        <div className="w-full min-h-screen bg-background relative overflow-x-clip pt-24 md:pt-28 pb-36 md:pb-24 bg-grid">
-            <div className="max-w-[1240px] mx-auto px-4 sm:px-6 relative z-10 w-full grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-7">
+        <div className="w-full min-h-screen bg-background relative overflow-x-clip pt-[calc(4.75rem+env(safe-area-inset-top,0px))] md:pt-28 pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] md:pb-24 bg-grid">
+            <div className="max-w-[1240px] mx-auto px-3 sm:px-6 relative z-10 w-full grid grid-cols-1 lg:grid-cols-12 gap-5 md:gap-6 lg:gap-7">
 
                 {/* ── LEFT COLUMN: LINKEDIN PROFILE, ANALYTICS & ACTIVITY SNAPSHOT ── */}
                 <aside className="hidden lg:block lg:col-span-3 space-y-5">
@@ -597,12 +597,12 @@ export default function SwapFeed() {
 
                     {/* Mobile Quick Profile + Visitor View + Trending Strip (< lg) */}
                     <div className="lg:hidden space-y-3">
-                        <div className="glass-elite rounded-2xl p-3.5 border border-border/80 flex items-center justify-between gap-3">
+                        <div className="glass-elite rounded-2xl p-3 sm:p-3.5 border border-border/80 flex flex-wrap items-center justify-between gap-2.5">
                             <div
                                 onClick={() => router.push("/profile")}
-                                className="flex items-center gap-3 min-w-0 cursor-pointer"
+                                className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer"
                             >
-                                <div className="w-11 h-11 rounded-xl bg-surface border border-border overflow-hidden flex items-center justify-center font-bold text-primary shrink-0">
+                                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-surface border border-border overflow-hidden flex items-center justify-center font-bold text-primary shrink-0">
                                     {resolvedAvatar ? (
                                         <img src={resolvedAvatar} alt={activeUser?.name} className="w-full h-full object-cover" />
                                     ) : (
@@ -614,7 +614,7 @@ export default function SwapFeed() {
                                         {activeUser?.name || "Your Profile"}
                                         <CheckCircle2 className="w-3.5 h-3.5 text-[#5BC4C0] shrink-0" />
                                     </div>
-                                    <div className="text-[11px] text-muted-foreground flex items-center gap-2.5">
+                                    <div className="text-[11px] text-muted-foreground flex items-center gap-2 truncate">
                                         <span>👁 {analytics?.profileViews ?? activeUser?.profileViews ?? 0} views</span>
                                         <span>•</span>
                                         <span>📈 {analytics?.postImpressions ?? 0} reach</span>
@@ -638,7 +638,7 @@ export default function SwapFeed() {
                         </div>
 
                         {trending.trendingSkills.length > 0 && (
-                            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+                            <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
                                 <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground shrink-0 flex items-center gap-1 pl-1">
                                     <Flame className="w-3.5 h-3.5 text-[#F07060]" /> Trending:
                                 </span>
@@ -660,19 +660,19 @@ export default function SwapFeed() {
                     </div>
 
                     {/* LinkedIn-Style Post Composer */}
-                    <div className={`glass-elite rounded-3xl p-5 md:p-6 transition-all duration-300 border border-border/80 shadow-md ${isFocused ? 'ring-2 ring-primary/35' : ''}`}>
-                        <div className="flex items-center justify-between mb-3">
-                            <div>
-                                <h3 className="text-lg font-heading font-extrabold text-foreground tracking-tight flex items-center gap-2">
+                    <div className={`glass-elite rounded-3xl p-4 sm:p-5 md:p-6 transition-all duration-300 border border-border/80 shadow-md ${isFocused ? 'ring-2 ring-primary/35' : ''}`}>
+                        <div className="flex items-center justify-between gap-2 mb-3">
+                            <div className="min-w-0">
+                                <h3 className="text-base sm:text-lg font-heading font-extrabold text-foreground tracking-tight flex items-center gap-2">
                                     Start a Skill Post
-                                    <Sparkles className="w-4 h-4 text-[#5BC4C0]" />
+                                    <Sparkles className="w-4 h-4 text-[#5BC4C0] shrink-0" />
                                 </h3>
                                 <p className="text-xs text-muted-foreground">Share what you built, offer mentorship, or request a swap</p>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => setShowVisualPicker(v => !v)}
-                                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/10 hover:bg-primary/15 text-primary text-xs font-bold border border-primary/20 transition-all"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/10 hover:bg-primary/15 text-primary text-xs font-bold border border-primary/20 transition-all shrink-0"
                             >
                                 <ImageIcon className="w-3.5 h-3.5" /> Templates
                             </button>

@@ -559,7 +559,7 @@ export default function Progress() {
     const completedQuestsCount = questItems.filter(q => q.done).length;
 
     return (
-        <div className="w-full min-h-screen bg-slate-50/70 dark:bg-background relative overflow-x-clip pt-22 sm:pt-28 pb-32 md:pb-24 selection:bg-cyan-500/20">
+        <div className="w-full min-h-screen bg-slate-50/70 dark:bg-background relative overflow-x-clip pt-[calc(4.75rem+env(safe-area-inset-top,0px))] sm:pt-28 pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] md:pb-24 selection:bg-cyan-500/20">
             <Head>
                 <title>Progress & Quest Hub - Swapifhy</title>
             </Head>
@@ -571,16 +571,16 @@ export default function Progress() {
                         initial={{ opacity: 0, y: -24, scale: 0.9 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: -20, scale: 0.95 }}
-                        className="fixed top-20 sm:top-24 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white shadow-2xl shadow-orange-500/30 flex items-center gap-3 border border-white/25"
+                        className="fixed top-[calc(4.5rem+env(safe-area-inset-top,0px))] sm:top-24 left-1/2 -translate-x-1/2 z-50 w-[min(92vw,380px)] sm:w-auto px-5 py-3 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white shadow-2xl shadow-orange-500/30 flex items-center gap-3 border border-white/25"
                     >
-                        <div className="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center font-black text-sm">
+                        <div className="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center font-black text-sm shrink-0">
                             +{xpToast.amount}
                         </div>
-                        <div>
+                        <div className="min-w-0 flex-1">
                             <p className="text-xs font-extrabold uppercase tracking-wider">XP Earned!</p>
                             <p className="text-sm font-bold leading-tight">{xpToast.text}</p>
                         </div>
-                        <Sparkles className="w-5 h-5 text-yellow-200 animate-spin" />
+                        <Sparkles className="w-5 h-5 text-yellow-200 animate-spin shrink-0" />
                     </motion.div>
                 )}
             </AnimatePresence>
@@ -592,7 +592,7 @@ export default function Progress() {
                         initial={{ opacity: 0, y: 16 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: 10 }}
-                        className="fixed bottom-24 sm:bottom-8 right-4 sm:right-8 z-50 px-4 py-3 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs sm:text-sm font-bold shadow-xl flex items-center gap-2"
+                        className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:bottom-8 left-4 right-4 sm:left-auto sm:right-8 z-50 px-4 py-3 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs sm:text-sm font-bold shadow-xl flex items-center gap-2"
                     >
                         <Sparkles className="w-4 h-4 text-cyan-400 dark:text-cyan-600" />
                         <span>{statusBanner}</span>

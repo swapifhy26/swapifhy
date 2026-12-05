@@ -302,3 +302,57 @@ html.dark .glass-dock {
     transform: scale(0.97);
 }
 
+/* 120fps Compositor-Only Landing Animations (Zero Layout / Zero Repaint) */
+@keyframes marquee-gpu {
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(-50%, 0, 0); }
+}
+
+.animate-marquee-gpu {
+    display: flex;
+    width: max-content;
+    will-change: transform;
+    animation: marquee-gpu 34s linear infinite;
+}
+
+.group:hover .animate-marquee-gpu {
+    animation-play-state: paused;
+}
+
+@keyframes float-gpu {
+    0%, 100% { transform: translate3d(0, 0px, 0); }
+    50% { transform: translate3d(0, -6px, 0); }
+}
+
+.animate-float-gpu {
+    will-change: transform;
+    animation: float-gpu 6s ease-in-out infinite;
+}
+
+.animate-float-gpu-delayed {
+    will-change: transform;
+    animation: float-gpu 7.2s ease-in-out 1.4s infinite;
+}
+
+@keyframes beam-travel {
+    0% { transform: translate3d(-100%, 0, 0); opacity: 0; }
+    20% { opacity: 1; }
+    80% { opacity: 1; }
+    100% { transform: translate3d(220%, 0, 0); opacity: 0; }
+}
+
+.animate-beam-travel {
+    will-change: transform, opacity;
+    animation: beam-travel 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .animate-marquee-gpu,
+    .animate-float-gpu,
+    .animate-float-gpu-delayed,
+    .animate-beam-travel {
+        animation: none !important;
+    }
+}
+
+

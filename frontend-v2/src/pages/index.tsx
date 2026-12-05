@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/router";
 import Link from "next/link";
 import {
@@ -19,16 +19,20 @@ import {
     MessageSquare,
     Flame,
     HeartHandshake,
-    TrendingUp
+    TrendingUp,
+    Check,
+    Eye
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { teamData } from "../config/teamData";
 
-// ── Lightweight Apple-Style Frosted Surface Card ──
+const APPLE_EASE = [0.22, 1, 0.36, 1] as const;
+
+// ── 120fps Hardware-Composited Apple Ceramic Surface Card (Zero backdrop-blur scroll lag) ──
 const SurfaceCard = ({ children, className }: { children: React.ReactNode; className?: string }) => {
     return (
         <div
-            className={`relative rounded-3xl border border-slate-200/85 dark:border-white/10 bg-white/85 dark:bg-slate-900/65 backdrop-blur-xl shadow-[0_12px_36px_-18px_rgba(15,23,42,0.12)] dark:shadow-[0_18px_48px_-20px_rgba(0,0,0,0.65)] transition-all duration-300 hover:-translate-y-0.5 hover:border-slate-300 dark:hover:border-white/20 overflow-hidden performance-card ${className ?? ""}`}
+            className={`group relative rounded-3xl border border-slate-200/85 dark:border-white/10 bg-white/95 dark:bg-[#0f172a]/92 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_12px_34px_-18px_rgba(15,23,42,0.12)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_18px_48px_-20px_rgba(0,0,0,0.65)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:border-slate-300/90 dark:hover:border-white/20 overflow-hidden performance-card ${className ?? ""}`}
         >
             {children}
         </div>
@@ -104,7 +108,7 @@ const PolicyModal = ({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.2 }}
+                transition={{ duration: 0.18 }}
                 className="fixed inset-0 z-[120] flex items-center justify-center px-4 py-10"
             >
                 <motion.div
@@ -116,11 +120,11 @@ const PolicyModal = ({
                 />
 
                 <motion.div
-                    initial={{ opacity: 0, y: 20, scale: 0.97 }}
+                    initial={{ opacity: 0, y: 18, scale: 0.97 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: 14, scale: 0.98 }}
-                    transition={{ duration: 0.25, ease: "easeOut" }}
-                    className="relative z-10 w-full max-w-2xl max-h-[82vh] rounded-3xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border border-slate-200 dark:border-white/10 shadow-2xl overflow-hidden"
+                    exit={{ opacity: 0, y: 12, scale: 0.98 }}
+                    transition={{ duration: 0.24, ease: APPLE_EASE }}
+                    className="relative z-10 w-full max-w-2xl max-h-[82vh] rounded-3xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-slate-200 dark:border-white/10 shadow-2xl overflow-hidden"
                 >
                     <div className="relative z-10 flex flex-col max-h-[82vh]">
                         <div className="flex items-center justify-between px-6 md:px-8 pt-6 pb-4 border-b border-slate-200/80 dark:border-white/10 shrink-0">
@@ -130,7 +134,7 @@ const PolicyModal = ({
                             <button
                                 onClick={onClose}
                                 aria-label="Close"
-                                className="w-9 h-9 rounded-full bg-slate-100 dark:bg-white/10 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors shrink-0"
+                                className="w-9 h-9 rounded-full bg-slate-100 dark:bg-white/10 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors shrink-0 cursor-pointer"
                             >
                                 <X className="w-4 h-4" />
                             </button>
@@ -170,6 +174,48 @@ const SKILL_PILLS = [
     "Brand Identity",
 ];
 
+const DEMO_MATCHES = [
+    {
+        id: "rohan",
+        name: "Rohan Verma",
+        initial: "R",
+        role: "ML Engineer",
+        sync: "96% Sync",
+        badge: "Two-Way Swap",
+        avatarGradient: "from-emerald-500 to-teal-600",
+        teach: "Python · AI",
+        learn: "Figma · UI/UX",
+        yourTeach: "Figma · UI/UX",
+        yourLearn: "Python · AI",
+    },
+    {
+        id: "mira",
+        name: "Mira Kapoor",
+        initial: "M",
+        role: "Acoustic Guitarist",
+        sync: "94% Sync",
+        badge: "Verified Peer",
+        avatarGradient: "from-amber-500 to-rose-500",
+        teach: "Guitar · Ear Training",
+        learn: "React · Motion",
+        yourTeach: "React · Motion",
+        yourLearn: "Guitar · Audio",
+    },
+    {
+        id: "kabir",
+        name: "Kabir Sen",
+        initial: "K",
+        role: "Growth Strategist",
+        sync: "91% Sync",
+        badge: "Quick Match",
+        avatarGradient: "from-indigo-500 to-sky-500",
+        teach: "Pitching · SEO",
+        learn: "Spanish · Conversational",
+        yourTeach: "Spanish · Basics",
+        yourLearn: "Pitching · SEO",
+    },
+];
+
 type PreviewTab = "match" | "chat" | "progress";
 
 export default function Home() {
@@ -178,14 +224,46 @@ export default function Home() {
     const [waitlistLoading, setWaitlistLoading] = useState(false);
     const [activeModal, setActiveModal] = useState<"privacy" | "cookie" | null>(null);
     const [previewTab, setPreviewTab] = useState<PreviewTab>("match");
+    const [activeMatchIdx, setActiveMatchIdx] = useState(0);
+    const [chatReactions, setChatReactions] = useState<string[]>(["🔥", "🙌"]);
     const [isSignedIn, setIsSignedIn] = useState(false);
     const router = useRouter();
+
+    // Zero-rerender rAF cursor spotlight for PC interactive window
+    const showcaseRef = useRef<HTMLDivElement | null>(null);
+    const rafRef = useRef<number | null>(null);
 
     useEffect(() => {
         try {
             setIsSignedIn(Boolean(localStorage.getItem("swapifhy_token")));
         } catch (e) {}
+
+        return () => {
+            if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+        };
     }, []);
+
+    const handleShowcaseMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+        const el = showcaseRef.current;
+        if (!el) return;
+        const clientX = e.clientX;
+        const clientY = e.clientY;
+        if (rafRef.current !== null) return;
+        rafRef.current = requestAnimationFrame(() => {
+            rafRef.current = null;
+            const rect = el.getBoundingClientRect();
+            const x = Math.round(clientX - rect.left);
+            const y = Math.round(clientY - rect.top);
+            el.style.setProperty("--mx", `${x}px`);
+            el.style.setProperty("--my", `${y}px`);
+        });
+    };
+
+    const toggleDemoReaction = (emoji: string) => {
+        setChatReactions((prev) =>
+            prev.includes(emoji) ? prev.filter((item) => item !== emoji) : [...prev, emoji]
+        );
+    };
 
     const handleWaitlist = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -213,32 +291,33 @@ export default function Home() {
     };
 
     const sortedTeam = [...teamData].sort((a, b) => (a.level ?? 3) - (b.level ?? 3));
+    const currentDemoMatch = DEMO_MATCHES[activeMatchIdx];
 
     return (
         <div className="w-full overflow-x-clip flex flex-col items-center bg-background font-sans transition-colors duration-500">
             {/* ── APPLE-GRADE HERO SECTION ── */}
-            <section className="relative w-full pt-[calc(6.25rem+env(safe-area-inset-top,0px))] md:pt-32 lg:pt-36 pb-14 md:pb-20 px-4 sm:px-6">
-                {/* Ambient Soft Studio Aura */}
-                <div className="pointer-events-none absolute top-12 left-1/2 -translate-x-1/2 w-[90vw] max-w-4xl h-72 rounded-full bg-gradient-to-r from-sky-400/18 via-cyan-300/14 to-indigo-500/18 blur-[110px]" />
+            <section className="relative w-full pt-[calc(6rem+env(safe-area-inset-top,0px))] md:pt-28 lg:pt-32 pb-14 md:pb-20 px-4 sm:px-6">
+                {/* Zero-cost CSS Studio Radial Aura (no expensive heavy blur filters) */}
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-[560px] bg-[radial-gradient(ellipse_70%_55%_at_50%_0%,rgba(56,189,248,0.16),rgba(99,102,241,0.08)_48%,transparent_78%)] dark:bg-[radial-gradient(ellipse_70%_55%_at_50%_0%,rgba(56,189,248,0.14),rgba(99,102,241,0.09)_48%,transparent_78%)]" />
 
                 <div className="relative z-10 max-w-5xl mx-auto text-center">
                     <motion.div
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.45, ease: "easeOut" }}
-                        className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/85 dark:bg-white/[0.06] border border-slate-200/90 dark:border-white/12 shadow-xs backdrop-blur-md text-xs font-medium text-slate-600 dark:text-slate-300 mb-6 md:mb-7"
+                        transition={{ duration: 0.42, ease: APPLE_EASE }}
+                        className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 dark:bg-white/[0.06] border border-slate-200/90 dark:border-white/12 shadow-xs backdrop-blur-md text-xs font-medium text-slate-600 dark:text-slate-300 mb-6"
                     >
                         <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                         <span>Open Beta</span>
                         <span className="text-slate-300 dark:text-slate-600">·</span>
-                        <span className="text-slate-800 dark:text-white font-semibold">Peer-to-Peer Skill Exchange</span>
+                        <span className="text-slate-900 dark:text-white font-semibold">Peer-to-Peer Skill Exchange</span>
                     </motion.div>
 
                     <motion.h1
-                        initial={{ opacity: 0, y: 18 }}
+                        initial={{ opacity: 0, y: 16 }}
                         animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.08, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-                        className="text-4xl sm:text-5xl md:text-6xl lg:text-[4.35rem] font-heading font-extrabold tracking-[-0.038em] leading-[1.04] text-slate-950 dark:text-white mb-5 md:mb-6"
+                        transition={{ delay: 0.06, duration: 0.55, ease: APPLE_EASE }}
+                        className="text-4xl sm:text-5xl md:text-6xl lg:text-[4.45rem] font-heading font-extrabold tracking-[-0.04em] leading-[1.03] text-slate-950 dark:text-white mb-5"
                     >
                         Learn{" "}
                         <span className="bg-gradient-to-r from-sky-500 via-cyan-500 to-indigo-600 dark:from-sky-400 dark:via-cyan-300 dark:to-indigo-400 bg-clip-text text-transparent">
@@ -252,29 +331,29 @@ export default function Home() {
                     <motion.p
                         initial={{ opacity: 0, y: 12 }}
                         animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.16, duration: 0.5 }}
-                        className="text-base sm:text-lg md:text-[19px] text-slate-600 dark:text-slate-400 font-normal max-w-2xl mx-auto leading-relaxed mb-8 md:mb-9"
+                        transition={{ delay: 0.12, duration: 0.5, ease: APPLE_EASE }}
+                        className="text-base sm:text-lg md:text-[19px] text-slate-600 dark:text-slate-400 font-normal max-w-2xl mx-auto leading-relaxed mb-8"
                     >
-                        Solitary courses are yesterday. Trade what you already know for what you want to master next — with peers who share your pace.
+                        Solitary courses are yesterday. Trade what you already know for what you want to master next — with peers who move at your speed.
                     </motion.p>
 
                     <motion.div
-                        initial={{ opacity: 0, y: 12 }}
+                        initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.22, duration: 0.5 }}
+                        transition={{ delay: 0.18, duration: 0.45, ease: APPLE_EASE }}
                         className="flex flex-col sm:flex-row items-center justify-center gap-3 mb-7"
                     >
                         <button
                             onClick={() => router.push(isSignedIn ? "/feed" : "/auth")}
-                            className="w-full sm:w-auto px-7 py-3.5 rounded-full bg-slate-950 dark:bg-white text-white dark:text-slate-950 text-sm font-semibold tracking-tight shadow-[0_14px_30px_-10px_rgba(15,23,42,0.45)] dark:shadow-[0_14px_30px_-10px_rgba(255,255,255,0.25)] hover:bg-slate-800 dark:hover:bg-slate-100 hover:scale-[1.015] active:scale-[0.985] transition-all inline-flex items-center justify-center gap-2 cursor-pointer"
+                            className="group w-full sm:w-auto px-7 py-3.5 rounded-full bg-slate-950 dark:bg-white text-white dark:text-slate-950 text-sm font-semibold tracking-tight shadow-[0_14px_30px_-10px_rgba(15,23,42,0.45)] dark:shadow-[0_14px_30px_-10px_rgba(255,255,255,0.22)] hover:bg-slate-800 dark:hover:bg-slate-100 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 inline-flex items-center justify-center gap-2 cursor-pointer"
                         >
                             <span>{isSignedIn ? "Open Your Feed" : "Start Swapping Free"}</span>
-                            <ArrowRight className="w-4 h-4" />
+                            <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
                         </button>
 
                         <a
                             href="#how-it-works"
-                            className="w-full sm:w-auto px-6 py-3.5 rounded-full bg-white/85 dark:bg-white/[0.06] border border-slate-200/90 dark:border-white/12 text-slate-700 dark:text-slate-200 text-sm font-semibold hover:bg-white dark:hover:bg-white/10 hover:border-slate-300 transition-all backdrop-blur-md inline-flex items-center justify-center gap-2"
+                            className="w-full sm:w-auto px-6 py-3.5 rounded-full bg-white/90 dark:bg-white/[0.06] border border-slate-200/90 dark:border-white/12 text-slate-700 dark:text-slate-200 text-sm font-semibold hover:bg-white dark:hover:bg-white/10 hover:border-slate-300 transition-all duration-200 inline-flex items-center justify-center gap-2"
                         >
                             <span>See How It Works</span>
                         </a>
@@ -283,38 +362,72 @@ export default function Home() {
                     <motion.div
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
-                        transition={{ delay: 0.3, duration: 0.5 }}
+                        transition={{ delay: 0.24, duration: 0.45 }}
                         className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-slate-500 dark:text-slate-400 mb-12 md:mb-14"
                     >
                         <span className="inline-flex items-center gap-1.5">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Zero Paywalls
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Free 1-on-1 Skill Trades
                         </span>
                         <span className="inline-flex items-center gap-1.5">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-sky-500" /> Two-Way Swap Matching
+                            <CheckCircle2 className="w-3.5 h-3.5 text-sky-500" /> Smart Swap DNA Matching
                         </span>
                         <span className="inline-flex items-center gap-1.5">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-indigo-500" /> Live Swap Hub Chat
+                            <CheckCircle2 className="w-3.5 h-3.5 text-indigo-500" /> Real-Time Swap Hub
                         </span>
                     </motion.div>
 
-                    {/* ── INTERACTIVE APPLE-STYLE PRODUCT STAGE (DESKTOP & RESPONSIVE) ── */}
+                    {/* ── INTERACTIVE APPLE-STYLE PRODUCT STAGE (120FPS CURSOR SPOTLIGHT) ── */}
                     <motion.div
-                        initial={{ opacity: 0, y: 24, scale: 0.985 }}
+                        initial={{ opacity: 0, y: 20, scale: 0.985 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
-                        transition={{ delay: 0.28, duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+                        transition={{ delay: 0.22, duration: 0.6, ease: APPLE_EASE }}
                         className="relative max-w-4xl mx-auto text-left"
                     >
-                        <div className="rounded-[26px] border border-slate-200/90 dark:border-white/12 bg-white/90 dark:bg-[#0d1424]/90 backdrop-blur-2xl shadow-[0_32px_90px_-28px_rgba(15,23,42,0.18)] dark:shadow-[0_36px_100px_-24px_rgba(0,0,0,0.85)] overflow-hidden">
+                        {/* Subtle GPU Floating Telemetry Badges on Wide PC Viewports */}
+                        <div className="hidden xl:flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-white/95 dark:bg-slate-900/95 border border-slate-200/90 dark:border-white/12 shadow-[0_14px_34px_-12px_rgba(15,23,42,0.16)] absolute -top-5 -right-8 z-20 animate-float-gpu pointer-events-none">
+                            <div className="w-7 h-7 rounded-xl bg-gradient-to-tr from-sky-500 to-indigo-600 text-white flex items-center justify-center">
+                                <Sparkles className="w-3.5 h-3.5" />
+                            </div>
+                            <div className="text-left">
+                                <p className="text-[11px] font-bold text-slate-900 dark:text-white leading-none">96% Swap Sync</p>
+                                <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">Figma ⇄ Python matched</p>
+                            </div>
+                        </div>
+
+                        <div className="hidden xl:flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-white/95 dark:bg-slate-900/95 border border-slate-200/90 dark:border-white/12 shadow-[0_14px_34px_-12px_rgba(15,23,42,0.16)] absolute -bottom-5 -left-8 z-20 animate-float-gpu-delayed pointer-events-none">
+                            <div className="w-7 h-7 rounded-xl bg-gradient-to-tr from-amber-500 to-orange-500 text-white flex items-center justify-center">
+                                <Flame className="w-3.5 h-3.5" />
+                            </div>
+                            <div className="text-left">
+                                <p className="text-[11px] font-bold text-slate-900 dark:text-white leading-none">+50 XP Earned</p>
+                                <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">12-Day Streak Active</p>
+                            </div>
+                        </div>
+
+                        <div
+                            ref={showcaseRef}
+                            onMouseMove={handleShowcaseMouseMove}
+                            className="group/stage relative rounded-[26px] border border-slate-200/90 dark:border-white/12 bg-white/95 dark:bg-[#0d1424]/95 shadow-[0_32px_90px_-28px_rgba(15,23,42,0.18)] dark:shadow-[0_36px_100px_-24px_rgba(0,0,0,0.85)] overflow-hidden"
+                        >
+                            {/* Zero-rerender radial cursor glow on hover */}
+                            <div
+                                className="pointer-events-none absolute inset-0 opacity-0 group-hover/stage:opacity-100 transition-opacity duration-300"
+                                style={{
+                                    background:
+                                        "radial-gradient(460px circle at var(--mx, 50%) var(--my, 40%), rgba(56, 189, 248, 0.09), transparent 65%)",
+                                }}
+                            />
+
                             {/* Window Chrome Toolbar */}
-                            <div className="px-4 sm:px-6 py-3 border-b border-slate-200/75 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.02] flex flex-wrap items-center justify-between gap-3">
+                            <div className="relative z-10 px-4 sm:px-6 py-3 border-b border-slate-200/75 dark:border-white/10 bg-slate-50/80 dark:bg-white/[0.02] flex flex-wrap items-center justify-between gap-3">
                                 <div className="hidden sm:flex items-center gap-1.5">
                                     <span className="w-2.5 h-2.5 rounded-full bg-[#ff5f57]" />
                                     <span className="w-2.5 h-2.5 rounded-full bg-[#febc2e]" />
                                     <span className="w-2.5 h-2.5 rounded-full bg-[#28c840]" />
                                 </div>
 
-                                {/* Slim Segmented Mode Switcher */}
-                                <div className="inline-flex items-center p-1 rounded-full bg-slate-200/65 dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/8 mx-auto sm:mx-0">
+                                {/* Slim Segmented Mode Switcher with Hardware layoutId Sliding Pill */}
+                                <div className="relative inline-flex items-center p-1 rounded-full bg-slate-200/70 dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/8 mx-auto sm:mx-0">
                                     {([
                                         { id: "match", label: "Match Engine", icon: Sparkles },
                                         { id: "chat", label: "Swap Hub Chat", icon: MessageSquare },
@@ -327,12 +440,19 @@ export default function Home() {
                                                 key={tab.id}
                                                 type="button"
                                                 onClick={() => setPreviewTab(tab.id)}
-                                                className={`px-3 sm:px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+                                                className={`relative z-10 px-3 sm:px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
                                                     active
-                                                        ? "bg-white dark:bg-slate-800 text-slate-950 dark:text-white shadow-xs"
+                                                        ? "text-slate-950 dark:text-white"
                                                         : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
                                                 }`}
                                             >
+                                                {active && (
+                                                    <motion.span
+                                                        layoutId="appleShowcasePill"
+                                                        transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                                                        className="absolute inset-0 rounded-full bg-white dark:bg-slate-800 shadow-xs -z-10"
+                                                    />
+                                                )}
                                                 <Icon className="w-3.5 h-3.5" />
                                                 <span>{tab.label}</span>
                                             </button>
@@ -341,78 +461,113 @@ export default function Home() {
                                 </div>
 
                                 <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-white/5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                                     swapifhy.app
                                 </span>
                             </div>
 
                             {/* Interactive Showcase Stage */}
-                            <div className="p-5 sm:p-8 min-h-[255px] flex items-center">
+                            <div className="relative z-10 p-5 sm:p-8 min-h-[275px] flex items-center">
                                 <AnimatePresence mode="wait">
                                     {previewTab === "match" && (
                                         <motion.div
                                             key="match"
-                                            initial={{ opacity: 0, y: 8 }}
+                                            initial={{ opacity: 0, y: 6 }}
                                             animate={{ opacity: 1, y: 0 }}
-                                            exit={{ opacity: 0, y: -8 }}
-                                            transition={{ duration: 0.22 }}
-                                            className="w-full grid grid-cols-1 md:grid-cols-11 gap-4 items-center"
+                                            exit={{ opacity: 0, y: -6 }}
+                                            transition={{ duration: 0.2, ease: APPLE_EASE }}
+                                            className="w-full space-y-4"
                                         >
-                                            {/* Left Peer Card */}
-                                            <div className="md:col-span-5 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-slate-50/75 dark:bg-white/[0.03] p-5">
-                                                <div className="flex items-center justify-between mb-3.5">
-                                                    <div className="flex items-center gap-3">
-                                                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-white font-bold flex items-center justify-center text-sm shadow-sm">
-                                                            A
-                                                        </div>
-                                                        <div>
-                                                            <p className="text-sm font-bold text-slate-900 dark:text-white">Your Profile</p>
-                                                            <p className="text-[11px] text-slate-500 dark:text-slate-400">Product Designer</p>
-                                                        </div>
-                                                    </div>
-                                                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold">Ready</span>
-                                                </div>
-                                                <div className="space-y-2 text-xs">
-                                                    <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-white dark:bg-white/[0.04] border border-slate-200/70 dark:border-white/8">
-                                                        <span className="text-slate-500 dark:text-slate-400 font-medium">Teaches</span>
-                                                        <span className="font-bold text-slate-900 dark:text-white">Figma · UI/UX</span>
-                                                    </div>
-                                                    <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-white dark:bg-white/[0.04] border border-slate-200/70 dark:border-white/8">
-                                                        <span className="text-slate-500 dark:text-slate-400 font-medium">Learning</span>
-                                                        <span className="font-bold text-sky-600 dark:text-sky-400">Python · AI</span>
-                                                    </div>
+                                            {/* Interactive Quick Peer Switcher */}
+                                            <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+                                                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                                                    Preview live matches:
+                                                </span>
+                                                <div className="flex flex-wrap items-center gap-1.5">
+                                                    {DEMO_MATCHES.map((m, idx) => (
+                                                        <button
+                                                            key={m.id}
+                                                            type="button"
+                                                            onClick={() => setActiveMatchIdx(idx)}
+                                                            className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
+                                                                activeMatchIdx === idx
+                                                                    ? "bg-slate-950 dark:bg-white text-white dark:text-slate-950 shadow-xs"
+                                                                    : "bg-slate-100 dark:bg-white/[0.06] text-slate-600 dark:text-slate-300 hover:bg-slate-200/80 dark:hover:bg-white/10"
+                                                            }`}
+                                                        >
+                                                            {m.name.split(" ")[0]} · {m.sync}
+                                                        </button>
+                                                    ))}
                                                 </div>
                                             </div>
 
-                                            {/* Center Mutual Match Badge */}
-                                            <div className="md:col-span-1 flex flex-col items-center justify-center py-1">
-                                                <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-sky-500 to-indigo-600 text-white shadow-lg shadow-sky-500/25 flex items-center justify-center">
-                                                    <HeartHandshake className="w-5 h-5" />
+                                            <div className="w-full grid grid-cols-1 md:grid-cols-11 gap-4 items-center">
+                                                {/* Left Peer Card */}
+                                                <div className="md:col-span-5 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-slate-50/80 dark:bg-white/[0.03] p-5">
+                                                    <div className="flex items-center justify-between mb-3.5">
+                                                        <div className="flex items-center gap-3">
+                                                            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-white font-bold flex items-center justify-center text-sm shadow-sm">
+                                                                Y
+                                                            </div>
+                                                            <div>
+                                                                <p className="text-sm font-bold text-slate-900 dark:text-white">Your Profile</p>
+                                                                <p className="text-[11px] text-slate-500 dark:text-slate-400">Swap Member</p>
+                                                            </div>
+                                                        </div>
+                                                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold">
+                                                            Ready
+                                                        </span>
+                                                    </div>
+                                                    <div className="space-y-2 text-xs">
+                                                        <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-white dark:bg-white/[0.04] border border-slate-200/70 dark:border-white/8">
+                                                            <span className="text-slate-500 dark:text-slate-400 font-medium">Teaches</span>
+                                                            <span className="font-bold text-slate-900 dark:text-white">{currentDemoMatch.yourTeach}</span>
+                                                        </div>
+                                                        <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-white dark:bg-white/[0.04] border border-slate-200/70 dark:border-white/8">
+                                                            <span className="text-slate-500 dark:text-slate-400 font-medium">Learning</span>
+                                                            <span className="font-bold text-sky-600 dark:text-sky-400">{currentDemoMatch.yourLearn}</span>
+                                                        </div>
+                                                    </div>
                                                 </div>
-                                                <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-1.5 whitespace-nowrap">96% Sync</span>
-                                            </div>
 
-                                            {/* Right Matched Peer Card */}
-                                            <div className="md:col-span-5 rounded-2xl border border-sky-200/80 dark:border-sky-500/25 bg-gradient-to-br from-sky-50/70 via-white to-indigo-50/50 dark:from-sky-500/[0.08] dark:via-slate-900/60 dark:to-indigo-500/[0.08] p-5">
-                                                <div className="flex items-center justify-between mb-3.5">
-                                                    <div className="flex items-center gap-3">
-                                                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-white font-bold flex items-center justify-center text-sm shadow-sm">
-                                                            R
-                                                        </div>
-                                                        <div>
-                                                            <p className="text-sm font-bold text-slate-900 dark:text-white">Rohan Verma</p>
-                                                            <p className="text-[11px] text-slate-500 dark:text-slate-400">ML Engineer</p>
-                                                        </div>
+                                                {/* Center Animated Exchange Beam */}
+                                                <div className="md:col-span-1 flex flex-col items-center justify-center py-1 relative">
+                                                    <div className="hidden md:block relative w-full h-0.5 bg-slate-200 dark:bg-white/10 rounded-full overflow-hidden mb-2">
+                                                        <span className="block w-1/2 h-full bg-gradient-to-r from-transparent via-sky-500 to-transparent animate-beam-travel" />
                                                     </div>
-                                                    <span className="px-2 py-0.5 rounded-full bg-sky-500/12 text-sky-600 dark:text-sky-300 text-[10px] font-bold">Two-Way Swap</span>
+                                                    <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-sky-500 to-indigo-600 text-white shadow-lg shadow-sky-500/25 flex items-center justify-center">
+                                                        <HeartHandshake className="w-5 h-5" />
+                                                    </div>
+                                                    <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-1.5 whitespace-nowrap">
+                                                        {currentDemoMatch.sync}
+                                                    </span>
                                                 </div>
-                                                <div className="space-y-2 text-xs">
-                                                    <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-white/90 dark:bg-white/[0.05] border border-slate-200/70 dark:border-white/8">
-                                                        <span className="text-slate-500 dark:text-slate-400 font-medium">Teaches</span>
-                                                        <span className="font-bold text-emerald-600 dark:text-emerald-400">Python · AI</span>
+
+                                                {/* Right Matched Peer Card */}
+                                                <div className="md:col-span-5 rounded-2xl border border-sky-200/80 dark:border-sky-500/25 bg-gradient-to-br from-sky-50/75 via-white to-indigo-50/55 dark:from-sky-500/[0.08] dark:via-slate-900/60 dark:to-indigo-500/[0.08] p-5">
+                                                    <div className="flex items-center justify-between mb-3.5">
+                                                        <div className="flex items-center gap-3">
+                                                            <div className={`w-10 h-10 rounded-full bg-gradient-to-br ${currentDemoMatch.avatarGradient} text-white font-bold flex items-center justify-center text-sm shadow-sm`}>
+                                                                {currentDemoMatch.initial}
+                                                            </div>
+                                                            <div>
+                                                                <p className="text-sm font-bold text-slate-900 dark:text-white">{currentDemoMatch.name}</p>
+                                                                <p className="text-[11px] text-slate-500 dark:text-slate-400">{currentDemoMatch.role}</p>
+                                                            </div>
+                                                        </div>
+                                                        <span className="px-2 py-0.5 rounded-full bg-sky-500/12 text-sky-600 dark:text-sky-300 text-[10px] font-bold">
+                                                            {currentDemoMatch.badge}
+                                                        </span>
                                                     </div>
-                                                    <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-white/90 dark:bg-white/[0.05] border border-slate-200/70 dark:border-white/8">
-                                                        <span className="text-slate-500 dark:text-slate-400 font-medium">Learning</span>
-                                                        <span className="font-bold text-slate-900 dark:text-white">Figma · UI/UX</span>
+                                                    <div className="space-y-2 text-xs">
+                                                        <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-white/95 dark:bg-white/[0.05] border border-slate-200/70 dark:border-white/8">
+                                                            <span className="text-slate-500 dark:text-slate-400 font-medium">Teaches</span>
+                                                            <span className="font-bold text-emerald-600 dark:text-emerald-400">{currentDemoMatch.teach}</span>
+                                                        </div>
+                                                        <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-white/95 dark:bg-white/[0.05] border border-slate-200/70 dark:border-white/8">
+                                                            <span className="text-slate-500 dark:text-slate-400 font-medium">Learning</span>
+                                                            <span className="font-bold text-slate-900 dark:text-white">{currentDemoMatch.learn}</span>
+                                                        </div>
                                                     </div>
                                                 </div>
                                             </div>
@@ -422,10 +577,10 @@ export default function Home() {
                                     {previewTab === "chat" && (
                                         <motion.div
                                             key="chat"
-                                            initial={{ opacity: 0, y: 8 }}
+                                            initial={{ opacity: 0, y: 6 }}
                                             animate={{ opacity: 1, y: 0 }}
-                                            exit={{ opacity: 0, y: -8 }}
-                                            transition={{ duration: 0.22 }}
+                                            exit={{ opacity: 0, y: -6 }}
+                                            transition={{ duration: 0.2, ease: APPLE_EASE }}
                                             className="w-full max-w-2xl mx-auto space-y-3.5"
                                         >
                                             <div className="flex items-center justify-between pb-3 border-b border-slate-200/70 dark:border-white/10">
@@ -445,13 +600,34 @@ export default function Home() {
 
                                             <div className="space-y-2.5 text-xs sm:text-sm">
                                                 <div className="flex justify-start">
-                                                    <div className="max-w-[80%] px-4 py-2.5 rounded-2xl rounded-tl-sm bg-slate-100 dark:bg-white/[0.07] text-slate-800 dark:text-slate-100">
-                                                        Hey! Loved your design system post. Down to trade a 45-min Python session for Figma auto-layout tonight?
+                                                    <div className="max-w-[82%] px-4 py-2.5 rounded-2xl rounded-tl-sm bg-slate-100 dark:bg-white/[0.07] text-slate-800 dark:text-slate-100">
+                                                        Loved your component library post! Down to swap a 45-min Python session for Figma auto-layout tonight?
                                                     </div>
                                                 </div>
-                                                <div className="flex justify-end">
-                                                    <div className="max-w-[80%] px-4 py-2.5 rounded-2xl rounded-tr-sm bg-slate-950 dark:bg-sky-500 text-white shadow-sm">
-                                                        100%! 7:30 PM works cleanly — I&apos;ll share our starter Figma board right here.
+                                                <div className="flex flex-col items-end gap-1.5">
+                                                    <div className="max-w-[82%] px-4 py-2.5 rounded-2xl rounded-tr-sm bg-slate-950 dark:bg-sky-500 text-white shadow-sm">
+                                                        100%! 7:30 PM works cleanly — sending our Figma board link right here.
+                                                        <span className="ml-2 text-[10px] opacity-70">✓✓</span>
+                                                    </div>
+                                                    {/* Interactive Tap Reactions */}
+                                                    <div className="flex items-center gap-1">
+                                                        {(["🔥", "🙌", "✨"] as const).map((emoji) => {
+                                                            const active = chatReactions.includes(emoji);
+                                                            return (
+                                                                <button
+                                                                    key={emoji}
+                                                                    type="button"
+                                                                    onClick={() => toggleDemoReaction(emoji)}
+                                                                    className={`px-2 py-0.5 rounded-full text-[11px] border transition-transform active:scale-90 cursor-pointer ${
+                                                                        active
+                                                                            ? "bg-sky-50 dark:bg-sky-500/20 border-sky-300 dark:border-sky-400/40 font-semibold"
+                                                                            : "bg-white dark:bg-white/5 border-slate-200 dark:border-white/10 opacity-60 hover:opacity-100"
+                                                                    }`}
+                                                                >
+                                                                    {emoji} {active ? "1" : ""}
+                                                                </button>
+                                                            );
+                                                        })}
                                                     </div>
                                                 </div>
                                             </div>
@@ -461,29 +637,52 @@ export default function Home() {
                                     {previewTab === "progress" && (
                                         <motion.div
                                             key="progress"
-                                            initial={{ opacity: 0, y: 8 }}
+                                            initial={{ opacity: 0, y: 6 }}
                                             animate={{ opacity: 1, y: 0 }}
-                                            exit={{ opacity: 0, y: -8 }}
-                                            transition={{ duration: 0.22 }}
+                                            exit={{ opacity: 0, y: -6 }}
+                                            transition={{ duration: 0.2, ease: APPLE_EASE }}
                                             className="w-full grid grid-cols-1 sm:grid-cols-3 gap-4"
                                         >
-                                            <div className="sm:col-span-2 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-slate-50/75 dark:bg-white/[0.03] p-5 flex flex-col justify-between">
-                                                <div className="flex items-center justify-between mb-3">
+                                            <div className="sm:col-span-2 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-slate-50/80 dark:bg-white/[0.03] p-5 flex flex-col justify-between gap-4">
+                                                <div className="flex items-center justify-between">
                                                     <div>
                                                         <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Skill Momentum</p>
                                                         <h4 className="text-xl font-bold text-slate-900 dark:text-white">Level 4 · Rising Mentor</h4>
                                                     </div>
                                                     <span className="px-2.5 py-1 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-300 text-xs font-bold">780 / 1000 XP</span>
                                                 </div>
+
+                                                {/* GPU-composited scaleX progress bar (zero layout reflow) */}
                                                 <div className="w-full h-2.5 rounded-full bg-slate-200/80 dark:bg-white/10 overflow-hidden">
-                                                    <div className="h-full w-[78%] rounded-full bg-gradient-to-r from-sky-500 via-cyan-400 to-indigo-500" />
+                                                    <motion.div
+                                                        initial={{ scaleX: 0 }}
+                                                        animate={{ scaleX: 0.78 }}
+                                                        transition={{ duration: 0.7, ease: APPLE_EASE }}
+                                                        style={{ transformOrigin: "left" }}
+                                                        className="h-full w-full rounded-full bg-gradient-to-r from-sky-500 via-cyan-400 to-indigo-500"
+                                                    />
                                                 </div>
-                                                <p className="text-xs text-slate-500 dark:text-slate-400 mt-3">
-                                                    Complete 2 more peer sessions to unlock your Mentor Verified badge.
-                                                </p>
+
+                                                <div className="flex items-center justify-between gap-2 pt-1">
+                                                    <div className="flex items-center gap-1.5">
+                                                        {["M", "T", "W", "T", "F", "S", "S"].map((day, idx) => (
+                                                            <span
+                                                                key={idx}
+                                                                className={`w-6 h-6 rounded-full text-[10px] font-bold flex items-center justify-center ${
+                                                                    idx < 6
+                                                                        ? "bg-emerald-500 text-white"
+                                                                        : "bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-slate-400"
+                                                                }`}
+                                                            >
+                                                                {day}
+                                                            </span>
+                                                        ))}
+                                                    </div>
+                                                    <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium hidden sm:inline">6/7 days active</span>
+                                                </div>
                                             </div>
 
-                                            <div className="rounded-2xl border border-amber-200/80 dark:border-amber-500/20 bg-gradient-to-br from-amber-50/80 to-orange-50/60 dark:from-amber-500/10 dark:to-orange-500/10 p-5 flex flex-col items-center justify-center text-center">
+                                            <div className="rounded-2xl border border-amber-200/80 dark:border-amber-500/20 bg-gradient-to-br from-amber-50/85 to-orange-50/70 dark:from-amber-500/10 dark:to-orange-500/10 p-5 flex flex-col items-center justify-center text-center">
                                                 <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 text-white flex items-center justify-center shadow-md mb-2">
                                                     <Flame className="w-5 h-5" />
                                                 </div>
@@ -499,29 +698,31 @@ export default function Home() {
                 </div>
             </section>
 
-            {/* ── SLIM SKILL PILL MARQUEE RIBBON ── */}
-            <div className="w-full overflow-hidden py-3.5 border-y border-slate-200/80 dark:border-white/8 bg-white/60 dark:bg-white/[0.02] backdrop-blur-sm">
-                <motion.div
-                    initial={{ x: 0 }}
-                    animate={{ x: "-50%" }}
-                    transition={{ repeat: Infinity, duration: 36, ease: "linear" }}
-                    className="flex gap-3 whitespace-nowrap items-center w-max"
-                >
+            {/* ── COMPOSITOR-ONLY SLIM SKILL PILL MARQUEE RIBBON ── */}
+            <div className="group w-full overflow-hidden py-3.5 border-y border-slate-200/80 dark:border-white/8 bg-white/60 dark:bg-white/[0.02] [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
+                <div className="animate-marquee-gpu gap-3 items-center">
                     {[...SKILL_PILLS, ...SKILL_PILLS, ...SKILL_PILLS].map((skill, idx) => (
-                        <span
+                        <Link
                             key={idx}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white dark:bg-slate-900/80 border border-slate-200/85 dark:border-white/10 text-xs font-medium text-slate-700 dark:text-slate-300 shadow-2xs"
+                            href={isSignedIn ? "/explore" : "/auth"}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white dark:bg-slate-900/85 border border-slate-200/85 dark:border-white/10 text-xs font-medium text-slate-700 dark:text-slate-300 hover:border-sky-400 hover:text-slate-950 dark:hover:text-white transition-colors shrink-0"
                         >
                             <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
                             {skill}
-                        </span>
+                        </Link>
                     ))}
-                </motion.div>
+                </div>
             </div>
 
             {/* ── EDITORIAL ABOUT + LIVE METRICS BENTO ── */}
             <section id="about" className="max-w-6xl w-full mx-auto px-4 sm:px-6 py-16 md:py-24 relative z-20">
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+                <motion.div
+                    initial={{ opacity: 0, y: 16 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.15 }}
+                    transition={{ duration: 0.5, ease: APPLE_EASE }}
+                    className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center"
+                >
                     <div className="lg:col-span-6 space-y-5">
                         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-500/20 text-sky-600 dark:text-sky-400 text-xs font-semibold">
                             About Swapifhy
@@ -579,12 +780,18 @@ export default function Home() {
                             </div>
                         </SurfaceCard>
                     </div>
-                </div>
+                </motion.div>
             </section>
 
             {/* ── FOUNDER VISION PULL-QUOTE (#story) ── */}
             <section id="story" className="max-w-5xl w-full mx-auto px-4 sm:px-6 pb-16 md:pb-24 relative z-20">
-                <div className="rounded-[2rem] border border-slate-200/85 dark:border-white/10 bg-gradient-to-b from-white/95 to-slate-50/90 dark:from-slate-900/75 dark:to-slate-950/85 backdrop-blur-xl px-6 py-10 sm:px-12 sm:py-14 text-center shadow-[0_20px_60px_-24px_rgba(15,23,42,0.1)]">
+                <motion.div
+                    initial={{ opacity: 0, y: 16 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.15 }}
+                    transition={{ duration: 0.5, ease: APPLE_EASE }}
+                    className="rounded-[2rem] border border-slate-200/85 dark:border-white/10 bg-gradient-to-b from-white to-slate-50/90 dark:from-slate-900/90 dark:to-slate-950/95 px-6 py-10 sm:px-12 sm:py-14 text-center shadow-[0_20px_60px_-24px_rgba(15,23,42,0.1)]"
+                >
                     <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-semibold mb-5">
                         <Heart className="w-3.5 h-3.5 fill-current" /> Why We Built This
                     </div>
@@ -598,10 +805,10 @@ export default function Home() {
                     <p className="text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400 mt-6">
                         Anwesha Ganji <span className="mx-1.5 opacity-40">·</span> Founder, Swapifhy
                     </p>
-                </div>
+                </motion.div>
             </section>
 
-            {/* ── SLIM BENTO FEATURES (#features) ── */}
+            {/* ── SLIM PRO BENTO FEATURES (#features) ── */}
             <section id="features" className="max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 md:py-14 relative z-20">
                 <div className="text-center max-w-2xl mx-auto mb-10 md:mb-12">
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-xs font-semibold mb-3">
@@ -619,28 +826,47 @@ export default function Home() {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {/* Bento Feature 1: Interactive Mini Visual Matrix */}
                     <SurfaceCard className="md:col-span-2 p-7 md:p-8 flex flex-col justify-between">
-                        <div>
-                            <div className="w-11 h-11 rounded-2xl bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center mb-5">
-                                <Zap className="w-5 h-5" />
+                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-6">
+                            <div>
+                                <div className="w-11 h-11 rounded-2xl bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center mb-5 transition-transform duration-300 group-hover:scale-105">
+                                    <Zap className="w-5 h-5" />
+                                </div>
+                                <h3 className="text-xl md:text-2xl font-heading font-bold tracking-tight text-slate-950 dark:text-white mb-2.5">
+                                    Instant Skill Matching
+                                </h3>
+                                <p className="text-sm sm:text-[15px] text-slate-600 dark:text-slate-400 leading-relaxed max-w-md">
+                                    Our Swap DNA engine pairs teaching strengths with what you want to learn next — across engineering, design, music, and languages.
+                                </p>
                             </div>
-                            <h3 className="text-xl md:text-2xl font-heading font-bold tracking-tight text-slate-950 dark:text-white mb-2.5">
-                                Instant Skill Matching
-                            </h3>
-                            <p className="text-sm sm:text-[15px] text-slate-600 dark:text-slate-400 leading-relaxed max-w-xl">
-                                Our Swap DNA engine finds people whose teaching strengths meet what you want to learn next — pairing engineers with designers, musicians with strategists.
-                            </p>
+
+                            {/* Sleek Micro Skill Bridge Visual */}
+                            <div className="hidden sm:flex flex-col gap-2 shrink-0 p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/75 dark:border-white/8 min-w-[205px] transition-transform duration-300 group-hover:translate-x-0.5">
+                                {[
+                                    { pair: "React ⇄ UI/UX", pct: "96%" },
+                                    { pair: "Python ⇄ Pitch", pct: "92%" },
+                                    { pair: "Guitar ⇄ Video", pct: "89%" },
+                                ].map((row) => (
+                                    <div key={row.pair} className="flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-xl bg-white dark:bg-white/[0.04] border border-slate-200/60 dark:border-white/5 text-[11px]">
+                                        <span className="font-semibold text-slate-800 dark:text-slate-200">{row.pair}</span>
+                                        <span className="font-bold text-emerald-600 dark:text-emerald-400">{row.pct}</span>
+                                    </div>
+                                ))}
+                            </div>
                         </div>
+
                         <div className="mt-6 pt-4 border-t border-slate-200/70 dark:border-white/8 flex items-center justify-between text-xs font-semibold text-sky-600 dark:text-sky-400">
                             <span>Mutual compatibility scoring</span>
-                            <Link href="/auth" className="inline-flex items-center gap-1 hover:gap-2 transition-all">
+                            <Link href={isSignedIn ? "/matches" : "/auth"} className="inline-flex items-center gap-1 hover:gap-2 transition-all">
                                 Try matching <ArrowRight className="w-3.5 h-3.5" />
                             </Link>
                         </div>
                     </SurfaceCard>
 
+                    {/* Bento Feature 2 */}
                     <SurfaceCard className="p-7 flex flex-col">
-                        <div className="w-11 h-11 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-5">
+                        <div className="w-11 h-11 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-5 transition-transform duration-300 group-hover:scale-105">
                             <Users className="w-5 h-5" />
                         </div>
                         <h3 className="text-lg font-heading font-bold tracking-tight text-slate-950 dark:text-white mb-2">
@@ -651,32 +877,52 @@ export default function Home() {
                         </p>
                     </SurfaceCard>
 
-                    <SurfaceCard className="p-7 flex flex-col">
-                        <div className="w-11 h-11 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-5">
-                            <Shield className="w-5 h-5" />
+                    {/* Bento Feature 3 with Structured Flow Pills */}
+                    <SurfaceCard className="p-7 flex flex-col justify-between">
+                        <div>
+                            <div className="w-11 h-11 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-5 transition-transform duration-300 group-hover:scale-105">
+                                <Shield className="w-5 h-5" />
+                            </div>
+                            <h3 className="text-lg font-heading font-bold tracking-tight text-slate-950 dark:text-white mb-2">
+                                Structured Swaps
+                            </h3>
+                            <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                                Clear upfront trade goals and milestone tracking inside Swap Hub.
+                            </p>
                         </div>
-                        <h3 className="text-lg font-heading font-bold tracking-tight text-slate-950 dark:text-white mb-2">
-                            Structured Swaps
-                        </h3>
-                        <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed flex-1">
-                            Every trade is clear upfront — what you bring, what you gain, and simple session milestones built right into Swap Hub.
-                        </p>
+                        <div className="mt-4 pt-3 border-t border-slate-200/70 dark:border-white/8 flex flex-wrap gap-1.5">
+                            {["Goals Set", "Live Chat", "XP Logged"].map((step) => (
+                                <span key={step} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[10px] font-semibold">
+                                    <Check className="w-2.5 h-2.5" /> {step}
+                                </span>
+                            ))}
+                        </div>
                     </SurfaceCard>
 
-                    <SurfaceCard className="p-7 flex flex-col">
-                        <div className="w-11 h-11 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-5">
-                            <Code className="w-5 h-5" />
+                    {/* Bento Feature 4 with Micro Visitor Card Preview */}
+                    <SurfaceCard className="p-7 flex flex-col justify-between">
+                        <div>
+                            <div className="w-11 h-11 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-5 transition-transform duration-300 group-hover:scale-105">
+                                <Code className="w-5 h-5" />
+                            </div>
+                            <h3 className="text-lg font-heading font-bold tracking-tight text-slate-950 dark:text-white mb-2">
+                                Visitor Trading Cards
+                            </h3>
+                            <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                                Preview your public card and track live profile reach &amp; analytics.
+                            </p>
                         </div>
-                        <h3 className="text-lg font-heading font-bold tracking-tight text-slate-950 dark:text-white mb-2">
-                            Visitor Trading Cards
-                        </h3>
-                        <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed flex-1">
-                            Showcase what you craft, preview how peers see your profile, and track reach &amp; analytics in real time.
-                        </p>
+                        <div className="mt-4 px-3 py-2 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/8 flex items-center justify-between transition-transform duration-300 group-hover:-rotate-1">
+                            <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 inline-flex items-center gap-1.5">
+                                <Eye className="w-3.5 h-3.5 text-sky-500" /> Public Visitor Mode
+                            </span>
+                            <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">98% Trust</span>
+                        </div>
                     </SurfaceCard>
 
+                    {/* Bento Feature 5 */}
                     <SurfaceCard className="p-7 flex flex-col">
-                        <div className="w-11 h-11 rounded-2xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 flex items-center justify-center mb-5">
+                        <div className="w-11 h-11 rounded-2xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 flex items-center justify-center mb-5 transition-transform duration-300 group-hover:scale-105">
                             <Globe className="w-5 h-5" />
                         </div>
                         <h3 className="text-lg font-heading font-bold tracking-tight text-slate-950 dark:text-white mb-2">
@@ -723,7 +969,7 @@ export default function Home() {
                         }
                     ].map((item) => (
                         <SurfaceCard key={item.step} className="relative z-10 p-6 md:p-7 text-center flex flex-col items-center">
-                            <div className={`w-11 h-11 rounded-2xl bg-gradient-to-br ${item.color} text-white font-bold text-sm flex items-center justify-center shadow-md mb-4`}>
+                            <div className={`w-11 h-11 rounded-2xl bg-gradient-to-br ${item.color} text-white font-bold text-sm flex items-center justify-center shadow-md mb-4 transition-transform duration-300 group-hover:scale-105`}>
                                 {item.step}
                             </div>
                             <h3 className="text-lg font-heading font-bold tracking-tight text-slate-950 dark:text-white mb-2">
@@ -756,8 +1002,8 @@ export default function Home() {
                                 key={i}
                                 initial={{ opacity: 0, y: 12 }}
                                 whileInView={{ opacity: 1, y: 0 }}
-                                viewport={{ once: true }}
-                                transition={{ duration: 0.35, delay: Math.min(i * 0.05, 0.2) }}
+                                viewport={{ once: true, amount: 0.15 }}
+                                transition={{ duration: 0.35, delay: Math.min(i * 0.04, 0.16), ease: APPLE_EASE }}
                                 className={`h-full ${isFounder ? "lg:col-span-2" : ""}`}
                             >
                                 <SurfaceCard className={`h-full p-6 flex flex-col ${isFounder ? "md:p-7" : ""}`}>
@@ -798,12 +1044,12 @@ export default function Home() {
                                     {/* Avatar + Name */}
                                     <div className={`flex ${isFounder ? "flex-col sm:flex-row sm:items-center gap-5" : "flex-col items-center text-center gap-3.5"} mb-4`}>
                                         {member.image ? (
-                                            <div className={`${isFounder ? "w-20 h-20 rounded-2xl" : "w-18 h-18 rounded-2xl"} overflow-hidden shrink-0 border border-slate-200 dark:border-white/10 shadow-sm bg-surface`}>
+                                            <div className={`${isFounder ? "w-20 h-20 rounded-2xl" : "w-16 h-16 rounded-2xl"} overflow-hidden shrink-0 border border-slate-200 dark:border-white/10 shadow-sm bg-surface`}>
                                                 <img src={member.image} alt={member.name} className="w-full h-full object-cover" />
                                             </div>
                                         ) : (
                                             <div
-                                                className={`${isFounder ? "w-20 h-20 rounded-2xl" : "w-18 h-18 rounded-2xl"} flex items-center justify-center text-xl font-heading font-bold shrink-0 border border-slate-200 dark:border-white/10 shadow-sm`}
+                                                className={`${isFounder ? "w-20 h-20 rounded-2xl" : "w-16 h-16 rounded-2xl"} flex items-center justify-center text-xl font-heading font-bold shrink-0 border border-slate-200 dark:border-white/10 shadow-sm`}
                                                 style={{ background: member.color, color: member.text }}
                                             >
                                                 {member.avatar}
